@@ -6,15 +6,15 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': { target: 'http://127.0.0.1:4000', changeOrigin: true },
-      '/uploads': { target: 'http://127.0.0.1:4000', changeOrigin: true },
+      '/api': { target: 'https://bajrangmedical-1.onrender.com', changeOrigin: true },
+      '/uploads': { target: 'https://bajrangmedical-1.onrender.com', changeOrigin: true },
     },
   },
   preview: {
     port: 4173,
     proxy: {
-      '/api': { target: 'http://127.0.0.1:4000', changeOrigin: true },
-      '/uploads': { target: 'http://127.0.0.1:4000', changeOrigin: true },
+      '/api': { target: 'https://bajrangmedical-1.onrender.com', changeOrigin: true },
+      '/uploads': { target: 'https://bajrangmedical-1.onrender.com', changeOrigin: true },
     },
   },
   build: { outDir: 'dist', sourcemap: false },
