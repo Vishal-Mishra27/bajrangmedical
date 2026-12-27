@@ -32,6 +32,7 @@ import {
 } from '../api';
 import { Container, Skeleton } from './ui';
 import { ThemeToggle } from '../theme';
+import { apiUrl, assetUrl } from '../config';
 
 export const OFFICIAL_LINKS = [
   { label: 'UPFSDA', url: 'https://upfsda.up.gov.in/', note: 'Uttar Pradesh Food Safety & Drug Administration' },
@@ -118,7 +119,7 @@ function ShopLogo({ profile }: { profile: ShopProfile | null }) {
   return (
     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-input border border-brass/70 bg-white/10">
       {validLogo ? (
-        <img src={logo} alt="" className="h-full w-full rounded-[9px] object-contain" />
+        <img src={assetUrl(logo ?? '')} alt="" className="h-full w-full rounded-[9px] object-contain" />
       ) : (
         <Cross className="h-5 w-5 text-brass" aria-hidden="true" strokeWidth={2.2} />
       )}
@@ -280,7 +281,7 @@ function Footer({ profile }: { profile: ShopProfile | null }) {
           <div className="flex items-center gap-4">
             <div className="rounded-input bg-white p-2">
               <img
-                src="/api/qr"
+                src={apiUrl('/api/qr')}
                 alt="QR code linking to this pharmacy website"
                 width={76}
                 height={76}

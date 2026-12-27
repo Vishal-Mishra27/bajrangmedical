@@ -1,4 +1,5 @@
 import { ApiError, apiGet, getStockMeta, readCsrfCookie, type Pharmacist, type ShopProfile, type StockMeta } from '../api';
+import { API_CREDENTIALS, apiUrl } from '../config';
 
 export interface AuthMe {
   authenticated: boolean;
@@ -51,8 +52,9 @@ export interface Snapshot {
 async function ensureCsrf(): Promise<string> {
   let token = readCsrfCookie();
   if (!token) {
-    await apiGet('/api/health');
-    token = readCsrfCookie();
+    // On a separate backend host the cookie is unreadable here, so use the token in the response.
+    const health = await apiGet<{ csrfToken?: string }>('/api/health');
+    token = health.csrfToken ?? readCsrfCookie();
   }
   if (!token) throw new ApiError(403, 'Security token missing. Please refresh the page.');
   return token;
@@ -67,7 +69,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   let response: Response;
   try {
-    response = await fetch(path, { ...init, headers, credentials: 'same-origin' });
+    response = await fetch(apiUrl(path), { ...init, headers, credentials: API_CREDENTIALS });
   } catch {
     throw new ApiError(0, 'Could not reach the server. Check your connection and try again.');
   }

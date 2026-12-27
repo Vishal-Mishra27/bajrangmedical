@@ -6,6 +6,7 @@ import QRCode from 'qrcode';
 import rateLimit from 'express-rate-limit';
 import { ZodError } from 'zod';
 import {
+  CSRF_COOKIE,
   cookieOptions,
   createCsrfToken,
   createSessionToken,
@@ -23,7 +24,27 @@ import type { Store } from './store/types.js';
 export function createApp(env: Env, store: Store) {
   const app = express();
   app.set('trust proxy', 1);
-  app.use(helmet({ contentSecurityPolicy: false }));
+  app.use(helmet({
+    contentSecurityPolicy: false,
+    // A separately hosted client must be able to show the QR code and /uploads photos.
+    crossOriginResourcePolicy: { policy: env.CROSS_ORIGIN_API === 'true' ? 'cross-origin' : 'same-origin' },
+  }));
+  // Only needed when VITE_API_URL points to a separate backend origin.
+  if (env.CROSS_ORIGIN_API === 'true') {
+    const allowedOrigin = new URL(env.PUBLIC_SITE_URL).origin;
+    app.use((req, res, next) => {
+      const origin = req.header('origin');
+      if (origin === allowedOrigin) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Vary', 'Origin');
+        res.setHeader('Access-Control-Allow-Credentials', 'true');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-CSRF-Token');
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+      }
+      if (req.method === 'OPTIONS') { res.sendStatus(204); return; }
+      next();
+    });
+  }
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   app.use((req, _res, next) => {
@@ -46,7 +67,11 @@ export function createApp(env: Env, store: Store) {
     message: { error: 'Too many login attempts. Try again later.' },
   });
 
-  app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+  // A separately hosted client cannot read this origin's cookie, so it gets the CSRF token here (CORS limits who can read it).
+  app.get('/api/health', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ status: 'ok', csrfToken: req.cookies[CSRF_COOKIE] });
+  });
   app.get('/api/dev-status', (_req, res) => res.json({
     devPreview: env.NODE_ENV !== 'production',
     memoryStore: env.USE_MEMORY_DB === 'true',

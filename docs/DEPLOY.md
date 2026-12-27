@@ -23,9 +23,32 @@ Copy `.env.example` to `.env` (gitignored) and set:
 | `MONGODB_URI` | Your replica-set URI (Atlas recommended) |
 | `SESSION_SECRET`, `CSRF_SECRET` | Separate long random strings (production refuses `dev-only-*` defaults) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Owner's email and a strong unique password |
-| `PUBLIC_SITE_URL` | `https://your-domain.example` (encoded into `/api/qr` and the counter poster) |
+| `PUBLIC_SITE_URL` | `https://your-domain.example` (encoded into `/api/qr` and the counter poster; allowed CORS origin for the admin session) |
+| `VITE_API_URL` | `/api` for same-origin Express (default), or `https://your-backend.example/api` when the API is hosted separately — used by **both** public website and Admin |
+| `CROSS_ORIGIN_API` | `false` for same-origin; `true` when `VITE_API_URL` points to a different origin (enables credentialed CORS for `PUBLIC_SITE_URL` and `SameSite=None; Secure` cookies; HTTPS required) |
 | `UPLOAD_DIR` | A persistent path such as `/var/lib/pharmacy/uploads` |
 | `BACKUP_DIR`, `BACKUP_RETAIN_DAYS` | Off-project backup path (e.g. `/var/backups/pharmacy`) and retention days (default 30) |
+
+### Environments
+Shared values go in `.env`; differences go in `.env.development`, `.env.test` or `.env.production` (all gitignored).
+Hosting dashboard variables override every file. Use a different database name in `MONGODB_URI` per environment:
+`npm run seed:dev` publishes dummy stock and resets the admin password in whichever database it is pointed at.
+
+### Frontend and backend on separate hosts
+| Host | Build / start command (repo root) | Variables to set |
+|---|---|---|
+| Backend | `npm ci --include=dev && npm run build --workspace=server` / `npm start` | `NODE_ENV=production`, `MONGODB_URI`, `PUBLIC_SITE_URL` (frontend URL), `CROSS_ORIGIN_API=true`, `SESSION_SECRET`, `CSRF_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `UPLOAD_DIR` |
+| Frontend | `npm ci --include=dev && npm run build --workspace=client`, publish `client/dist` | `VITE_API_URL=https://your-backend.example/api` |
+
+- `VITE_API_URL` is the only place to set the backend URL. Locally, `npm run dev` picks up a change by itself.
+  On the frontend host it is fixed at build time: redeploy after changing it. The build log prints `Backend: ...`.
+- Rewrite all frontend paths to `/index.html` so routes such as `/admin` survive a refresh.
+- The backend log must show `MongoDB connected: ...`. If it shows `MongoDB connection failed`, check the URL,
+  the password and Atlas → Network Access.
+- Some browsers block third-party cookies, which stops Admin login across unrelated domains. Use subdomains of one
+  domain (`www.your-domain.example` and `api.your-domain.example`) for reliable login.
+- A hosted testing backend should also use `NODE_ENV=production`, with the testing database URL in its dashboard.
+- Run `npm run check:content` before deploying: per-workspace builds do not run the placeholder check by themselves.
 
 ## 4. Build, seed, start
 ```bash

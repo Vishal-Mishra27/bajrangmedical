@@ -11,8 +11,10 @@
   },
   "scripts": {
     "dev": "concurrently -k -n server,client -c green,cyan \"npm run dev --workspace=server\" \"npm run dev --workspace=client\"",
+    "dev:test": "cross-env NODE_ENV=test concurrently -k -n server,client -c green,cyan \"npm run dev --workspace=server\" \"npm run dev --workspace=client -- --mode test\"",
     "build": "npm run build --workspace=client && npm run build --workspace=server && node scripts/check-placeholders.mjs",
     "build:production": "cross-env NODE_ENV=production npm run build",
+    "check:content": "cross-env NODE_ENV=production node scripts/check-placeholders.mjs",
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspace=server && npm run typecheck --workspace=client",
     "test": "npm run test --workspace=server && npm run test --workspace=client",

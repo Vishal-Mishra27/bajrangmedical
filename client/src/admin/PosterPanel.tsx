@@ -1,5 +1,6 @@
 import { Printer, QrCode } from 'lucide-react';
 import { primaryButton } from '../components/ui';
+import { apiUrl } from '../config';
 import type { PanelProps } from './shared';
 
 export default function PosterPanel({ profile }: PanelProps) {
@@ -34,7 +35,7 @@ export default function PosterPanel({ profile }: PanelProps) {
 
           <div className="mx-auto mt-7 inline-block rounded-card border border-brass/60 bg-white p-4 shadow-sm">
             <img
-              src="/api/qr"
+              src={apiUrl('/api/qr')}
               alt="QR code linking to this pharmacy website"
               width={220}
               height={220}

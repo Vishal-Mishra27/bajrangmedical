@@ -36,7 +36,8 @@ Indexes: PublishedItem {snapshotId, brand}, {snapshotId, salt}; unique StockItem
 bcrypt, httpOnly + Secure + SameSite cookie session, CSRF protection, helmet, rate limiting, Zod validation, escape regex in search.
 
 ## Environment (.env.example)
-PORT, MONGODB_URI (replica set, needed for transactions), SESSION_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, PUBLIC_SITE_URL, UPLOAD_DIR
+PORT, MONGODB_URI (replica set, needed for transactions), SESSION_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, PUBLIC_SITE_URL, UPLOAD_DIR,
+VITE_API_URL (single backend API URL shared by website and Admin; Vite envDir = root), CROSS_ORIGIN_API (server CORS / Secure SameSite=None cookies when VITE_API_URL uses a separate origin)
 
 ## Deployment
 Node host (VPS with PM2 + Nginx, or a managed service), MongoDB Atlas, domain with SSL. Set per-page title and meta tags.

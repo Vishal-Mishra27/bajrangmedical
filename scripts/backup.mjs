@@ -5,15 +5,20 @@ import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-dotenv.config({ path: join(root, '.env') });
+// Same order as server/src/config/dotenv.ts: the environment's own file wins over .env.
+dotenv.config({ path: [join(root, `.env.${process.env.NODE_ENV || 'development'}`), join(root, '.env')] });
 
 const dryRun = process.argv.includes('--dry-run');
 const backupRoot = resolve(root, process.env.BACKUP_DIR || './backups');
 const retainDays = Number(process.env.BACKUP_RETAIN_DAYS || '30');
-const uri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/pharmacy?replicaSet=rs0';
+const uri = process.env.MONGODB_URI;
 const uploadDir = resolve(root, process.env.UPLOAD_DIR || './uploads');
 const shopConfig = join(root, 'server/config/shop.json');
 
+if (!uri) {
+  console.error('MONGODB_URI is not set. Add it to .env');
+  process.exit(1);
+}
 if (!Number.isInteger(retainDays) || retainDays < 1) {
   console.error('BACKUP_RETAIN_DAYS must be a positive integer');
   process.exit(1);

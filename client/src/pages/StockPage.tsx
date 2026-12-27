@@ -12,6 +12,7 @@ import {
   secondaryButton,
 } from '../components/ui';
 import { useDebouncedValue, useDocumentMeta } from '../hooks';
+import { apiUrl } from '../config';
 
 const PAGE_SIZE = 20;
 
@@ -139,7 +140,7 @@ export default function StockPage() {
             </div>
 
             <div className="flex gap-2">
-              <a href="/api/stock/pdf" download="medicine-stock.pdf" className={`${secondaryButton} flex-1 sm:flex-none`}>
+              <a href={apiUrl('/api/stock/pdf')} download="medicine-stock.pdf" className={`${secondaryButton} flex-1 sm:flex-none`}>
                 <Download className="h-4 w-4" aria-hidden="true" />
                 PDF
               </a>

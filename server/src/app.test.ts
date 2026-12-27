@@ -83,3 +83,56 @@ describe('Phase 2 – public & auth API', () => {
     await agent.put('/api/admin/profile').set('x-csrf-token', csrf).send({ name: 'Nope' }).expect(401);
   });
 });
+
+describe('Cross-origin API (separate backend host)', () => {
+  const crossEnv = loadEnv({
+    NODE_ENV: 'test',
+    SESSION_SECRET: 'test-session-secret-123456',
+    CSRF_SECRET: 'test-csrf-secret-123456',
+    ADMIN_EMAIL: 'admin@example.com',
+    ADMIN_PASSWORD: 'password123',
+    PUBLIC_SITE_URL: 'https://shop.example',
+    CROSS_ORIGIN_API: 'true',
+  });
+
+  it('answers preflight and sends credentialed CORS headers only for the site origin', async () => {
+    const app = createApp(crossEnv, new MemoryStore());
+    const origin = 'https://shop.example';
+
+    const preflight = await request(app).options('/api/admin/stock')
+      .set('Origin', origin)
+      .set('Access-Control-Request-Method', 'PUT')
+      .set('Access-Control-Request-Headers', 'content-type,x-csrf-token')
+      .expect(204);
+    expect(preflight.headers['access-control-allow-origin']).toBe(origin);
+    expect(preflight.headers['access-control-allow-credentials']).toBe('true');
+    expect(preflight.headers['access-control-allow-headers']).toContain('X-CSRF-Token');
+
+    const health = await request(app).get('/api/health').set('Origin', origin).expect(200);
+    expect(health.headers['access-control-allow-origin']).toBe(origin);
+
+    const other = await request(app).get('/api/health').set('Origin', 'https://evil.example').expect(200);
+    expect(other.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('lets the separately hosted client embed the QR image', async () => {
+    const res = await request(createApp(crossEnv, new MemoryStore())).get('/api/qr').expect(200);
+    expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin');
+  });
+
+  it('returns the CSRF token matching the cookie, since the client cannot read it cross-origin', async () => {
+    const app = createApp(crossEnv, new MemoryStore());
+    const first = await request(app).get('/api/health').expect(200);
+    const cookie = (first.headers['set-cookie'] as unknown as string[])[0].split(';')[0];
+    expect(cookie).toBe(`pharmacy_csrf=${first.body.csrfToken}`);
+    const again = await request(app).get('/api/health').set('Cookie', cookie).expect(200);
+    expect(again.body.csrfToken).toBe(first.body.csrfToken);
+  });
+
+  it('sets SameSite=None; Secure cookies for cross-origin sessions', async () => {
+    const app = createApp(crossEnv, new MemoryStore());
+    const res = await request(app).get('/api/health').expect(200);
+    const cookies = res.headers['set-cookie'] as unknown as string[];
+    expect(cookies.some((c) => c.startsWith('pharmacy_csrf=') && c.includes('SameSite=None') && c.includes('Secure'))).toBe(true);
+  });
+});

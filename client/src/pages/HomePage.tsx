@@ -14,6 +14,7 @@ import { usePublicData } from '../components/Layout';
 import HeroSearch from '../components/HeroSearch';
 import { Container, DisclosureRow, Section, SectionHeading, Skeleton, primaryButton, secondaryButton } from '../components/ui';
 import { useDocumentMeta } from '../hooks';
+import { assetUrl } from '../config';
 
 export default function HomePage() {
   const { profile, pharmacists, meta } = usePublicData();
@@ -133,7 +134,7 @@ export default function HomePage() {
                 <div className="h-24 w-24 shrink-0 overflow-hidden rounded-card border border-ink/10 bg-mint/60 sm:h-28 sm:w-28">
                   {pharmacist.photoUrl ? (
                     <img
-                      src={pharmacist.photoUrl}
+                      src={assetUrl(pharmacist.photoUrl)}
                       alt={`Photo of ${pharmacist.name}`}
                       className="h-full w-full object-cover"
                       loading="lazy"

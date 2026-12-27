@@ -1,3 +1,5 @@
+import { API_CREDENTIALS, apiUrl } from './config';
+
 export interface ShopProfile {
   name: string;
   tagline: string;
@@ -76,7 +78,11 @@ export class ApiError extends Error {
 }
 
 export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(path, { signal, headers: { Accept: 'application/json' } });
+  const response = await fetch(apiUrl(path), {
+    signal,
+    headers: { Accept: 'application/json' },
+    credentials: API_CREDENTIALS,
+  });
   if (!response.ok) {
     let message = `Request failed (${response.status})`;
     try {

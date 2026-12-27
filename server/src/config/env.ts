@@ -3,13 +3,15 @@ import { z } from 'zod';
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
-  MONGODB_URI: z.string().min(1).default('mongodb://127.0.0.1:27017/pharmacy?replicaSet=rs0'),
+  MONGODB_URI: z.string().optional(),
   USE_MEMORY_DB: z.enum(['true', 'false']).default('false'),
   SESSION_SECRET: z.string().min(16).default('dev-only-session-secret-change-me'),
   CSRF_SECRET: z.string().min(16).default('dev-only-csrf-secret-change-me'),
   ADMIN_EMAIL: z.string().email().default('admin@example.com'),
   ADMIN_PASSWORD: z.string().min(8).default('change-me-strong'),
   PUBLIC_SITE_URL: z.string().url().default('http://localhost:5173'),
+  // Set true when the client uses an absolute VITE_API_URL pointing to a separate backend origin.
+  CROSS_ORIGIN_API: z.enum(['true', 'false']).default('false'),
   UPLOAD_DIR: z.string().default('./uploads'),
 });
 

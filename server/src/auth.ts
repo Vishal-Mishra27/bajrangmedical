@@ -61,10 +61,12 @@ export function createCsrfToken(secret: string): string {
 }
 
 export function cookieOptions(env: Env, httpOnly: boolean, maxAge = SESSION_TTL_MS) {
+  const crossOrigin = env.CROSS_ORIGIN_API === 'true';
   return {
     httpOnly,
-    secure: env.NODE_ENV === 'production',
-    sameSite: 'lax' as const,
+    // Cross-site cookies require SameSite=None; Secure.
+    secure: crossOrigin || env.NODE_ENV === 'production',
+    sameSite: (crossOrigin ? 'none' : 'lax') as 'none' | 'lax',
     path: '/',
     maxAge,
   };
@@ -73,7 +75,9 @@ export function cookieOptions(env: Env, httpOnly: boolean, maxAge = SESSION_TTL_
 export function sessionMiddleware(env: Env) {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     if (!req.cookies?.[CSRF_COOKIE]) {
-      res.cookie(CSRF_COOKIE, createCsrfToken(env.CSRF_SECRET), cookieOptions(env, false));
+      const token = createCsrfToken(env.CSRF_SECRET);
+      res.cookie(CSRF_COOKIE, token, cookieOptions(env, false));
+      req.cookies[CSRF_COOKIE] = token;
     }
     const payload = verifySessionToken(req.cookies?.[SESSION_COOKIE], env.SESSION_SECRET);
     if (!payload) return next();

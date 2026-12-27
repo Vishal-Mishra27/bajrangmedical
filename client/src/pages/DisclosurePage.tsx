@@ -4,6 +4,7 @@ import { telLink } from '../api';
 import { OFFICIAL_LINKS, usePublicData } from '../components/Layout';
 import { Container, DisclosureRow, Section, Skeleton, secondaryButton } from '../components/ui';
 import { useDocumentMeta } from '../hooks';
+import { assetUrl } from '../config';
 
 export default function DisclosurePage() {
   const { profile, pharmacists } = usePublicData();
@@ -82,7 +83,7 @@ export default function DisclosurePage() {
                   <div className="h-24 w-24 shrink-0 overflow-hidden rounded-card border border-ink/10 bg-mint/60">
                     {pharmacist.photoUrl ? (
                       <img
-                        src={pharmacist.photoUrl}
+                        src={assetUrl(pharmacist.photoUrl)}
                         alt={`Photo of ${pharmacist.name}`}
                         className="h-full w-full object-cover"
                       />

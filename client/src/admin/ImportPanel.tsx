@@ -5,6 +5,7 @@ import { confirmImport, previewImport, publishStock, type ImportConfirmResult, t
 import { FeedbackBanner, Field } from './fields';
 import { primaryButton, secondaryButton } from '../components/ui';
 import type { PanelProps } from './shared';
+import { apiUrl } from '../config';
 
 type Step = 1 | 2 | 3;
 
@@ -125,7 +126,7 @@ export default function ImportPanel({ setTab, notify, refreshMeta }: PanelProps)
             Use the template or your billing software export. Columns: brand, salt, strength, form, pack, manufacturer,
             quantity, expiry, inStock. Required: brand, strength, form.
           </p>
-          <a href="/api/admin/stock/import/template" download="stock-import-template.csv" className={`${secondaryButton} mt-5`}>
+          <a href={apiUrl('/api/admin/stock/import/template')} download="stock-import-template.csv" className={`${secondaryButton} mt-5`}>
             <Download className="h-4 w-4" aria-hidden="true" />
             Download CSV template
           </a>

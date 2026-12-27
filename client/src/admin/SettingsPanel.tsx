@@ -5,6 +5,7 @@ import { createPharmacist, deletePharmacist, getAdminPharmacists, updatePharmaci
 import { FeedbackBanner, Field, TextArea, TextInput } from './fields';
 import { primaryButton, secondaryButton } from '../components/ui';
 import type { PanelProps } from './shared';
+import { assetUrl } from '../config';
 
 type PharmacistEditor = { id?: string; name: string; regNo: string; validTill: string; photo: File | null };
 const EMPTY_PHARMACIST: PharmacistEditor = { name: '', regNo: '', validTill: '', photo: null };
@@ -254,7 +255,7 @@ export default function SettingsPanel({ notify, profile, refreshProfile }: Panel
                 <li key={item.id} className="flex flex-col gap-4 rounded-input border border-ink/10 bg-paper p-4 sm:flex-row sm:items-center">
                   <div className="h-24 w-24 shrink-0 overflow-hidden rounded-input border border-ink/10 bg-mint/50">
                     {photo ? (
-                      <img src={photo} alt={`Photo of ${item.name}`} className="h-full w-full object-cover" />
+                      <img src={assetUrl(photo)} alt={`Photo of ${item.name}`} className="h-full w-full object-cover" />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center text-xs text-ink/70">No photo</div>
                     )}
