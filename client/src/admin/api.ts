@@ -1,5 +1,7 @@
 import { ApiError, apiGet, getStockMeta, readCsrfCookie, type Pharmacist, type ShopProfile, type StockMeta } from '../api';
-import { API_CREDENTIALS, apiUrl } from '../config';
+import {
+  API_CREDENTIALS, IS_CROSS_ORIGIN_API, addAuthHeader, apiUrl, clearAdminToken, getAdminToken, setAdminToken,
+} from '../config';
 
 export interface AuthMe {
   authenticated: boolean;
@@ -50,9 +52,14 @@ export interface Snapshot {
 }
 
 async function ensureCsrf(): Promise<string> {
+  // On a separate backend host the cookie on this domain may be stale, so always
+  // ask the backend for the token matching the cookie it will actually receive.
+  if (IS_CROSS_ORIGIN_API) {
+    const health = await apiGet<{ csrfToken?: string }>('/api/health');
+    if (health.csrfToken) return health.csrfToken;
+  }
   let token = readCsrfCookie();
   if (!token) {
-    // On a separate backend host the cookie is unreadable here, so use the token in the response.
     const health = await apiGet<{ csrfToken?: string }>('/api/health');
     token = health.csrfToken ?? readCsrfCookie();
   }
@@ -60,10 +67,13 @@ async function ensureCsrf(): Promise<string> {
   return token;
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const csrf = await ensureCsrf();
+async function request<T>(path: string, init: RequestInit = {}, skipCsrf = false): Promise<T> {
   const headers = new Headers(init.headers);
-  headers.set('x-csrf-token', csrf);
+  if (getAdminToken()) {
+    addAuthHeader(headers);
+  } else if (!skipCsrf) {
+    headers.set('x-csrf-token', await ensureCsrf());
+  }
   if (init.body && !(init.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }
@@ -97,15 +107,21 @@ export function getAuthMe(signal?: AbortSignal): Promise<AuthMe> {
   return apiGet<AuthMe>('/api/auth/me', signal);
 }
 
-export function login(email: string, password: string): Promise<{ ok: boolean; email: string }> {
-  return request('/api/auth/login', {
+export async function login(email: string, password: string): Promise<{ ok: boolean; email: string }> {
+  const result = await request<{ ok: boolean; email: string; token?: string }>('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
-  });
+  }, true);
+  if (result.token) setAdminToken(result.token);
+  return { ok: result.ok, email: result.email };
 }
 
-export function logout(): Promise<{ ok: boolean }> {
-  return request('/api/auth/logout', { method: 'POST' });
+export async function logout(): Promise<{ ok: boolean }> {
+  try {
+    return await request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' });
+  } finally {
+    clearAdminToken();
+  }
 }
 
 export function getAdminProfile(): Promise<ShopProfile> {

@@ -101,6 +101,7 @@ function renderAdmin(path = '/admin') {
 
 describe('Admin UI', () => {
   beforeEach(() => {
+    sessionStorage.clear();
     document.cookie = 'pharmacy_csrf=test-csrf-token';
     vi.stubGlobal('fetch', mockAdminFetch(true));
     vi.stubGlobal('scrollTo', vi.fn());

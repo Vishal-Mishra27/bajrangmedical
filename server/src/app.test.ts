@@ -50,19 +50,17 @@ describe('Phase 2 – public & auth API', () => {
     }
   });
 
-  it('logs in, requires CSRF, updates profile and logs out', async () => {
+  it('logs in without CSRF, requires CSRF for cookie writes, updates profile and logs out', async () => {
     const agent = request.agent(app);
-    const first = await agent.post('/api/auth/login')
-      .send({ email: 'admin@example.com', password: 'password123' })
-      .expect(403); // CSRF required
-    const cookies = first.headers['set-cookie'] as unknown as string[];
-    const csrf = cookies.find((c) => c.startsWith('pharmacy_csrf='))!.split(';')[0].split('=')[1];
-
     const login = await agent.post('/api/auth/login')
-      .set('x-csrf-token', csrf)
       .send({ email: 'admin@example.com', password: 'password123' })
       .expect(200);
     expect(login.body.ok).toBe(true);
+    expect(typeof login.body.token).toBe('string');
+    const cookies = login.headers['set-cookie'] as unknown as string[];
+    const csrf = cookies.find((c) => c.startsWith('pharmacy_csrf='))!.split(';')[0].split('=')[1];
+
+    await agent.put('/api/admin/profile').send({ name: 'No CSRF' }).expect(403);
     const me = await agent.get('/api/auth/me').expect(200);
     expect(me.body.authenticated).toBe(true);
 
@@ -81,6 +79,38 @@ describe('Phase 2 – public & auth API', () => {
     await agent.post('/api/auth/logout').set('x-csrf-token', csrf).expect(200);
     await agent.get('/api/auth/me').expect(200).expect((r) => expect(r.body.authenticated).toBe(false));
     await agent.put('/api/admin/profile').set('x-csrf-token', csrf).send({ name: 'Nope' }).expect(401);
+  });
+
+  it('supports Bearer auth from another domain with no cookies or CSRF token', async () => {
+    const origin = 'https://pharmacy.vercel.app';
+    const login = await request(app).post('/api/auth/login')
+      .set('Origin', origin)
+      .send({ email: 'admin@example.com', password: 'password123' })
+      .expect(200);
+    const { token } = login.body as { token: string };
+    expect(token).toBeTruthy();
+
+    const me = await request(app).get('/api/auth/me')
+      .set('Origin', origin)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(me.body.authenticated).toBe(true);
+
+    const updated = await request(app).put('/api/admin/profile')
+      .set('Origin', origin)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: 'Vercel Admin' })
+      .expect(200);
+    expect(updated.body.name).toBe('Vercel Admin');
+
+    await request(app).post('/api/auth/logout')
+      .set('Origin', origin)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const after = await request(app).get('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(after.body.authenticated).toBe(false);
   });
 });
 

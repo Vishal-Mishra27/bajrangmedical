@@ -31,3 +31,27 @@ export function assetUrl(path: string): string {
   if (!path.startsWith('/uploads/') || !API_ORIGIN) return path;
   return `${API_ORIGIN}${path}`;
 }
+
+const TOKEN_KEY = 'pharmacy_admin_token';
+
+/**
+ * Session token for Admin when the backend is on another domain (e.g. Vercel + Render).
+ * Browsers can block third-party cookies across unrelated domains; a Bearer header
+ * avoids cookies entirely and is never attached automatically by other sites.
+ */
+export function getAdminToken(): string | null {
+  try { return window.sessionStorage.getItem(TOKEN_KEY); } catch { return null; }
+}
+
+export function setAdminToken(token: string): void {
+  try { window.sessionStorage.setItem(TOKEN_KEY, token); } catch { /* storage unavailable */ }
+}
+
+export function clearAdminToken(): void {
+  try { window.sessionStorage.removeItem(TOKEN_KEY); } catch { /* storage unavailable */ }
+}
+
+export function addAuthHeader(headers: Headers): void {
+  const token = getAdminToken();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+}

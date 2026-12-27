@@ -1,4 +1,4 @@
-import { API_CREDENTIALS, apiUrl } from './config';
+import { API_CREDENTIALS, addAuthHeader, apiUrl } from './config';
 
 export interface ShopProfile {
   name: string;
@@ -78,9 +78,11 @@ export class ApiError extends Error {
 }
 
 export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const headers = new Headers({ Accept: 'application/json' });
+  addAuthHeader(headers);
   const response = await fetch(apiUrl(path), {
     signal,
-    headers: { Accept: 'application/json' },
+    headers,
     credentials: API_CREDENTIALS,
   });
   if (!response.ok) {

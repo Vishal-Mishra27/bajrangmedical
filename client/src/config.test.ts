@@ -45,4 +45,18 @@ describe('shared VITE_API_URL config', () => {
     expect(config.API_CREDENTIALS).toBe('same-origin');
     expect(config.apiUrl('/api/qr')).toBe(`${window.location.origin}/api/qr`);
   });
+
+  it('stores the admin Bearer token and attaches it to headers', async () => {
+    sessionStorage.clear();
+    const config = await loadConfig('https://backend.example/api');
+    expect(config.getAdminToken()).toBeNull();
+    config.setAdminToken('signed-token');
+    expect(config.getAdminToken()).toBe('signed-token');
+    const headers = new Headers();
+    config.addAuthHeader(headers);
+    expect(headers.get('Authorization')).toBe('Bearer signed-token');
+    config.clearAdminToken();
+    expect(config.getAdminToken()).toBeNull();
+    expect(new Headers().get('Authorization')).toBeNull();
+  });
 });

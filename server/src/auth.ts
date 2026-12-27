@@ -72,6 +72,12 @@ export function cookieOptions(env: Env, httpOnly: boolean, maxAge = SESSION_TTL_
   };
 }
 
+/** Bearer tokens work across unrelated domains where third-party cookies are blocked. */
+export function bearerToken(req: Request): string | undefined {
+  const match = req.header('authorization')?.match(/^Bearer\s+(.+)$/i);
+  return match?.[1]?.trim() || undefined;
+}
+
 export function sessionMiddleware(env: Env) {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     if (!req.cookies?.[CSRF_COOKIE]) {
@@ -79,7 +85,7 @@ export function sessionMiddleware(env: Env) {
       res.cookie(CSRF_COOKIE, token, cookieOptions(env, false));
       req.cookies[CSRF_COOKIE] = token;
     }
-    const payload = verifySessionToken(req.cookies?.[SESSION_COOKIE], env.SESSION_SECRET);
+    const payload = verifySessionToken(bearerToken(req) ?? req.cookies?.[SESSION_COOKIE], env.SESSION_SECRET);
     if (!payload) return next();
     const admin = await req.store.findAdminByEmail(payload.email);
     if (admin?.activeSessionId === payload.jti) {
@@ -97,10 +103,15 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction): v
   next();
 }
 
-/** Double-submit CSRF cookie + header. CORS is intentionally open to all origins. */
+/**
+ * Double-submit CSRF cookie + header for cookie-based sessions.
+ * Bearer tokens are not attached automatically by browsers, so they need no CSRF token;
+ * login also needs none because it authenticates with email + password and creates a new session.
+ */
 export function requireCsrf(_env: Env) {
   return (req: Request, res: Response, next: NextFunction): void => {
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+    if (bearerToken(req) || (req.method === 'POST' && req.path === '/auth/login')) return next();
     const cookie = req.cookies?.[CSRF_COOKIE];
     const header = req.header('x-csrf-token');
     if (!cookie || !header || cookie.length !== header.length ||

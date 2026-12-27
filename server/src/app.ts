@@ -118,8 +118,9 @@ export function createApp(env: Env, store: Store) {
       }
       const jti = createCsrfToken(env.SESSION_SECRET);
       await store.setActiveSession(email, jti);
-      res.cookie('pharmacy_session', createSessionToken(email, jti, env.SESSION_SECRET), cookieOptions(env, true));
-      res.json({ ok: true, email });
+      const token = createSessionToken(email, jti, env.SESSION_SECRET);
+      res.cookie('pharmacy_session', token, cookieOptions(env, true));
+      res.json({ ok: true, email, token });
     } catch (err) { next(err); }
   });
 

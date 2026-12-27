@@ -33,7 +33,7 @@ Indexes: PublishedItem {snapshotId, brand}, {snapshotId, salt}; unique StockItem
 - Photo upload: JPG/PNG, max 1 MB, stored in object storage or a persistent volume.
 
 ## Security
-bcrypt, httpOnly + Secure + SameSite cookie session, CSRF protection, helmet, rate limiting, Zod validation, escape regex in search.
+bcrypt, httpOnly + Secure + SameSite cookie session (with CSRF double-submit) plus signed Bearer session token for Admin across unrelated domains (Vercel → Render, no third-party cookies needed), helmet, rate limiting, Zod validation, escape regex in search.
 
 ## Environment (.env.example)
 PORT, MONGODB_URI (replica set, needed for transactions), SESSION_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, PUBLIC_SITE_URL, UPLOAD_DIR,
