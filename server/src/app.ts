@@ -26,25 +26,26 @@ export function createApp(env: Env, store: Store) {
   app.set('trust proxy', 1);
   app.use(helmet({
     contentSecurityPolicy: false,
-    // A separately hosted client must be able to show the QR code and /uploads photos.
-    crossOriginResourcePolicy: { policy: env.CROSS_ORIGIN_API === 'true' ? 'cross-origin' : 'same-origin' },
+    // Any separately hosted client must be able to show /api/qr and /uploads photos.
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
   }));
-  // Only needed when VITE_API_URL points to a separate backend origin.
-  if (env.CROSS_ORIGIN_API === 'true') {
-    const allowedOrigin = new URL(env.PUBLIC_SITE_URL).origin;
-    app.use((req, res, next) => {
-      const origin = req.header('origin');
-      if (origin === allowedOrigin) {
-        res.setHeader('Access-Control-Allow-Origin', origin);
-        res.setHeader('Vary', 'Origin');
-        res.setHeader('Access-Control-Allow-Credentials', 'true');
-        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-CSRF-Token');
-        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-      }
-      if (req.method === 'OPTIONS') { res.sendStatus(204); return; }
-      next();
-    });
-  }
+  // CORS open to all origins (website + Admin can be hosted anywhere).
+  // Admin mutations remain protected by authentication + double-submit CSRF token.
+  app.use((req, res, next) => {
+    const origin = req.header('origin');
+    if (origin) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        req.header('access-control-request-headers') || 'Content-Type, X-CSRF-Token',
+      );
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+    }
+    if (req.method === 'OPTIONS') { res.sendStatus(204); return; }
+    next();
+  });
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   app.use((req, _res, next) => {

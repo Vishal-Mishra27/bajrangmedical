@@ -23,9 +23,9 @@ Copy `.env.example` to `.env` (gitignored) and set:
 | `MONGODB_URI` | Your replica-set URI (Atlas recommended) |
 | `SESSION_SECRET`, `CSRF_SECRET` | Separate long random strings (production refuses `dev-only-*` defaults) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Owner's email and a strong unique password |
-| `PUBLIC_SITE_URL` | `https://your-domain.example` (encoded into `/api/qr` and the counter poster; allowed CORS origin for the admin session) |
+| `PUBLIC_SITE_URL` | `https://your-domain.example` (encoded into `/api/qr` and the counter poster) |
 | `VITE_API_URL` | `/api` for same-origin Express (default), or `https://your-backend.example/api` when the API is hosted separately — used by **both** public website and Admin |
-| `CROSS_ORIGIN_API` | `false` for same-origin; `true` when `VITE_API_URL` points to a different origin (enables credentialed CORS for `PUBLIC_SITE_URL` and `SameSite=None; Secure` cookies; HTTPS required) |
+| `CROSS_ORIGIN_API` | `false` for same-origin; `true` when `VITE_API_URL` points to a different origin (sets `SameSite=None; Secure` cookies; HTTPS required). CORS itself is open to all origins, with Admin mutations protected by login + CSRF token |
 | `UPLOAD_DIR` | A persistent path such as `/var/lib/pharmacy/uploads` |
 | `BACKUP_DIR`, `BACKUP_RETAIN_DAYS` | Off-project backup path (e.g. `/var/backups/pharmacy`) and retention days (default 30) |
 

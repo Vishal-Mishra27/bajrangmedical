@@ -61,11 +61,11 @@ export function createCsrfToken(secret: string): string {
 }
 
 export function cookieOptions(env: Env, httpOnly: boolean, maxAge = SESSION_TTL_MS) {
-  const crossOrigin = env.CROSS_ORIGIN_API === 'true';
+  // Cross-origin clients require SameSite=None; Secure (production is HTTPS).
+  const crossOrigin = env.CROSS_ORIGIN_API === 'true' || env.NODE_ENV === 'production';
   return {
     httpOnly,
-    // Cross-site cookies require SameSite=None; Secure.
-    secure: crossOrigin || env.NODE_ENV === 'production',
+    secure: crossOrigin,
     sameSite: (crossOrigin ? 'none' : 'lax') as 'none' | 'lax',
     path: '/',
     maxAge,
@@ -97,8 +97,8 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction): v
   next();
 }
 
-/** Double-submit CSRF cookie + header, plus Origin check for browser requests. */
-export function requireCsrf(env: Env) {
+/** Double-submit CSRF cookie + header. CORS is intentionally open to all origins. */
+export function requireCsrf(_env: Env) {
   return (req: Request, res: Response, next: NextFunction): void => {
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
     const cookie = req.cookies?.[CSRF_COOKIE];
@@ -107,19 +107,6 @@ export function requireCsrf(env: Env) {
         !timingSafeEqual(Buffer.from(cookie), Buffer.from(header))) {
       res.status(403).json({ error: 'CSRF token missing or invalid' });
       return;
-    }
-    const origin = req.header('origin');
-    if (origin && env.NODE_ENV === 'production') {
-      try {
-        const allowed = new URL(env.PUBLIC_SITE_URL).origin;
-        if (new URL(origin).origin !== allowed) {
-          res.status(403).json({ error: 'Origin not allowed' });
-          return;
-        }
-      } catch {
-        res.status(403).json({ error: 'Invalid Origin' });
-        return;
-      }
     }
     next();
   };

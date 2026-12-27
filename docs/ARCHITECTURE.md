@@ -37,7 +37,7 @@ bcrypt, httpOnly + Secure + SameSite cookie session, CSRF protection, helmet, ra
 
 ## Environment (.env.example)
 PORT, MONGODB_URI (replica set, needed for transactions), SESSION_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, PUBLIC_SITE_URL, UPLOAD_DIR,
-VITE_API_URL (single backend API URL shared by website and Admin; Vite envDir = root), CROSS_ORIGIN_API (server CORS / Secure SameSite=None cookies when VITE_API_URL uses a separate origin)
+VITE_API_URL (single backend API URL shared by website and Admin; Vite envDir = root), CROSS_ORIGIN_API (Secure SameSite=None cookies when VITE_API_URL uses a separate origin; CORS is open to all origins, protected by CSRF for Admin mutations)
 
 ## Deployment
 Node host (VPS with PM2 + Nginx, or a managed service), MongoDB Atlas, domain with SSL. Set per-page title and meta tags.

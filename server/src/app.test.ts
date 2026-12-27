@@ -84,7 +84,7 @@ describe('Phase 2 – public & auth API', () => {
   });
 });
 
-describe('Cross-origin API (separate backend host)', () => {
+describe('CORS for all origins (separate backend host)', () => {
   const crossEnv = loadEnv({
     NODE_ENV: 'test',
     SESSION_SECRET: 'test-session-secret-123456',
@@ -95,24 +95,22 @@ describe('Cross-origin API (separate backend host)', () => {
     CROSS_ORIGIN_API: 'true',
   });
 
-  it('answers preflight and sends credentialed CORS headers only for the site origin', async () => {
-    const app = createApp(crossEnv, new MemoryStore());
-    const origin = 'https://shop.example';
+  it('answers preflight and reflects credentialed CORS headers for any origin', async () => {
+    const app = createApp(env, new MemoryStore());
+    for (const origin of ['https://shop.example', 'https://another-site.example', 'https://evil.example']) {
+      const preflight = await request(app).options('/api/admin/stock')
+        .set('Origin', origin)
+        .set('Access-Control-Request-Method', 'PUT')
+        .set('Access-Control-Request-Headers', 'content-type,x-csrf-token')
+        .expect(204);
+      expect(preflight.headers['access-control-allow-origin']).toBe(origin);
+      expect(preflight.headers['access-control-allow-credentials']).toBe('true');
+      expect(preflight.headers['access-control-allow-headers']).toContain('x-csrf-token');
 
-    const preflight = await request(app).options('/api/admin/stock')
-      .set('Origin', origin)
-      .set('Access-Control-Request-Method', 'PUT')
-      .set('Access-Control-Request-Headers', 'content-type,x-csrf-token')
-      .expect(204);
-    expect(preflight.headers['access-control-allow-origin']).toBe(origin);
-    expect(preflight.headers['access-control-allow-credentials']).toBe('true');
-    expect(preflight.headers['access-control-allow-headers']).toContain('X-CSRF-Token');
-
-    const health = await request(app).get('/api/health').set('Origin', origin).expect(200);
-    expect(health.headers['access-control-allow-origin']).toBe(origin);
-
-    const other = await request(app).get('/api/health').set('Origin', 'https://evil.example').expect(200);
-    expect(other.headers['access-control-allow-origin']).toBeUndefined();
+      const health = await request(app).get('/api/health').set('Origin', origin).expect(200);
+      expect(health.headers['access-control-allow-origin']).toBe(origin);
+      expect(health.headers['access-control-allow-credentials']).toBe('true');
+    }
   });
 
   it('lets the separately hosted client embed the QR image', async () => {
