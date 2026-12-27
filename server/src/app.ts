@@ -1,0 +1,180 @@
+import express, { type NextFunction, type Request, type Response } from 'express';
+import multer from 'multer';
+import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
+import QRCode from 'qrcode';
+import rateLimit from 'express-rate-limit';
+import { ZodError } from 'zod';
+import {
+  cookieOptions,
+  createCsrfToken,
+  createSessionToken,
+  requireAdmin,
+  requireCsrf,
+  sessionMiddleware,
+  verifyPassword,
+} from './auth.js';
+import type { Env } from './config/env.js';
+import { adminStockRouter, publicStockRouter } from './routes/stock.js';
+import { uploadRouter } from './routes/upload.js';
+import { loginSchema, pharmacistSchema, profileSchema } from './schemas.js';
+import type { Store } from './store/types.js';
+
+export function createApp(env: Env, store: Store) {
+  const app = express();
+  app.set('trust proxy', 1);
+  app.use(helmet({ contentSecurityPolicy: false }));
+  app.use(express.json({ limit: '1mb' }));
+  app.use(cookieParser());
+  app.use((req, _res, next) => {
+    req.store = store;
+    next();
+  });
+  app.use('/api', sessionMiddleware(env));
+  // Unauthenticated admin requests return 401 before CSRF checks.
+  app.use('/api/admin', (req, res, next) => {
+    if (!req.adminEmail) { res.status(401).json({ error: 'Authentication required' }); return; }
+    next();
+  });
+  app.use('/api', requireCsrf(env));
+
+  const loginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many login attempts. Try again later.' },
+  });
+
+  app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+  app.get('/api/dev-status', (_req, res) => res.json({
+    devPreview: env.NODE_ENV !== 'production',
+    memoryStore: env.USE_MEMORY_DB === 'true',
+  }));
+
+  app.get('/api/qr', async (_req, res, next) => {
+    try {
+      const svg = await QRCode.toString(env.PUBLIC_SITE_URL, {
+        type: 'svg',
+        errorCorrectionLevel: 'M',
+        margin: 1,
+        color: { dark: '#10241F', light: '#FFFFFF' },
+      });
+      res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      res.send(svg);
+    } catch (err) { next(err); }
+  });
+
+  app.use('/api', publicStockRouter(store));
+
+  // Public profile & pharmacists
+  app.get('/api/profile', async (_req, res, next) => {
+    try {
+      res.json(await store.getProfile());
+    } catch (err) { next(err); }
+  });
+
+  app.get('/api/pharmacists', async (_req, res, next) => {
+    try {
+      res.json(await store.listPharmacists());
+    } catch (err) { next(err); }
+  });
+
+  // Authentication
+  app.post('/api/auth/login', loginLimiter, async (req, res, next) => {
+    try {
+      const { email, password } = loginSchema.parse(req.body);
+      const admin = await store.findAdminByEmail(email);
+      if (!admin || !(await verifyPassword(password, admin.passwordHash))) {
+        res.status(401).json({ error: 'Invalid email or password' });
+        return;
+      }
+      const jti = createCsrfToken(env.SESSION_SECRET);
+      await store.setActiveSession(email, jti);
+      res.cookie('pharmacy_session', createSessionToken(email, jti, env.SESSION_SECRET), cookieOptions(env, true));
+      res.json({ ok: true, email });
+    } catch (err) { next(err); }
+  });
+
+  app.post('/api/auth/logout', async (req, res, next) => {
+    try {
+      if (req.adminEmail) await store.setActiveSession(req.adminEmail, null);
+      res.clearCookie('pharmacy_session', cookieOptions(env, true, 0));
+      res.json({ ok: true });
+    } catch (err) { next(err); }
+  });
+
+  app.get('/api/auth/me', (req, res) => {
+    res.json({ authenticated: Boolean(req.adminEmail), email: req.adminEmail ?? null });
+  });
+
+  // Admin profile & pharmacists
+  app.put('/api/admin/profile', requireAdmin, async (req, res, next) => {
+    try {
+      const data = profileSchema.parse(req.body);
+      res.json(await store.updateProfile(data));
+    } catch (err) { next(err); }
+  });
+
+  app.get('/api/admin/pharmacists', requireAdmin, async (_req, res, next) => {
+    try {
+      res.json(await store.listPharmacists());
+    } catch (err) { next(err); }
+  });
+
+  app.post('/api/admin/pharmacists', requireAdmin, async (req, res, next) => {
+    try {
+      const data = pharmacistSchema.parse(req.body);
+      const existing = await store.listPharmacists();
+      res.status(201).json(await store.createPharmacist({ ...data, order: data.order ?? existing.length }));
+    } catch (err) { next(err); }
+  });
+
+  app.patch('/api/admin/pharmacists/:id', requireAdmin, async (req, res, next) => {
+    try {
+      const data = pharmacistSchema.partial().parse(req.body);
+      const updated = await store.updatePharmacist(req.params.id, data);
+      if (!updated) { res.status(404).json({ error: 'Pharmacist not found' }); return; }
+      res.json(updated);
+    } catch (err) { next(err); }
+  });
+
+  app.delete('/api/admin/pharmacists/:id', requireAdmin, async (req, res, next) => {
+    try {
+      const ok = await store.deletePharmacist(req.params.id);
+      if (!ok) { res.status(404).json({ error: 'Pharmacist not found' }); return; }
+      res.status(204).end();
+    } catch (err) { next(err); }
+  });
+
+  app.use('/api/admin', adminStockRouter(store));
+  app.use('/api/admin', uploadRouter(env));
+
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    if (err instanceof multer.MulterError) {
+      res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'File too large' : err.message });
+      return;
+    }
+    if (err instanceof Error && err.message === 'ONLY_JPG_PNG') {
+      res.status(400).json({ error: 'Only JPG and PNG photos are accepted' });
+      return;
+    }
+    if (err instanceof ZodError) {
+      res.status(400).json({ error: 'Validation failed', issues: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) });
+      return;
+    }
+    if (err instanceof Error && err.message === 'DUPLICATE_STOCK_ITEM') {
+      res.status(409).json({ error: 'This item already exists (brand + strength + form + pack)' });
+      return;
+    }
+    if (typeof err === 'object' && err !== null && 'code' in err && err.code === 11000) {
+      res.status(409).json({ error: 'Duplicate record' });
+      return;
+    }
+    console.error('API error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  });
+
+  return app;
+}

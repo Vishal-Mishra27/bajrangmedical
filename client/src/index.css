@@ -1,0 +1,74 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Default (Pine & Brass) — exact values from docs/DESIGN.md, kept unchanged. */
+:root {
+  --color-ink: 16 36 31;
+  --color-pine: 14 79 66;
+  --color-mint: 220 239 231;
+  --color-paper: 248 250 249;
+  --color-brass: 176 141 87;
+  --color-danger: 180 35 24;
+  --color-callout: 251 246 236;
+  --color-error-soft: 253 241 239;
+  --color-focus: 176 141 87;
+  --color-muted: 74 97 91;
+}
+
+/* Optional logo-based alternate theme (Saffron Espresso), activated by the theme switcher. */
+:root[data-theme='saffron'] {
+  --color-ink: 44 20 4;
+  --color-pine: 77 43 17;
+  --color-mint: 247 236 216;
+  --color-paper: 253 249 240;
+  --color-brass: 185 106 11;
+  --color-danger: 180 35 24;
+  --color-callout: 252 232 198;
+  --color-error-soft: 253 241 239;
+  --color-focus: 185 106 11;
+  --color-muted: 107 81 59;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    margin: 0;
+    min-width: 320px;
+    overflow-x: hidden;
+  }
+  :focus-visible {
+    outline: 2px solid rgb(var(--color-focus));
+    outline-offset: 2px;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  h1, h2, h3, h4, p, dt, dd, td, th, li {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; }
+  .admin-poster {
+    width: 100%;
+    max-width: none;
+    break-inside: avoid;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  @page { size: A4 portrait; margin: 12mm; }
+}

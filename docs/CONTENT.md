@@ -1,0 +1,17 @@
+# Business Details (owner fills; keep real documents at hand)
+- Shop name: {{SHOP_NAME}}
+- Tagline: {{TAGLINE}}
+- Licence holder: {{LICENCE_HOLDER}}
+- Form 20 no.: {{FORM20}}
+- Form 21 no.: {{FORM21}}
+- Licence valid till: {{LICENCE_VALID}}
+- Pharmacist name / UPPC reg. no. / valid till / photo: {{PHARMACIST_1}}
+- Second pharmacist (if any): {{PHARMACIST_2_OR_NONE}}
+- Full premises address: {{ADDRESS}}
+- Google Maps link: {{MAP_URL}}
+- Phone / WhatsApp / email: {{PHONE}} / {{WHATSAPP}} / {{EMAIL}}
+- Opening hours: {{HOURS}}
+- GST / Udyam / FSSAI (if any): {{GST}} / {{UDYAM}} / {{FSSAI}}
+- Logo file: {{LOGO}}
+- Domain: {{DOMAIN}}
+- Stock file sample (billing software export or Excel): {{STOCK_SAMPLE}}

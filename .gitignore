@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+server/uploads/
+uploads/
+backups/
+server/config/shop.json
+*.log
+.DS_Store
+coverage/
