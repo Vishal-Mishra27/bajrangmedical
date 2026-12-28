@@ -77,10 +77,21 @@ async function request<T>(path: string, init: RequestInit = {}, skipCsrf = false
   if (init.body && !(init.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }
-  let response: Response;
-  try {
-    response = await fetch(apiUrl(path), { ...init, headers, credentials: API_CREDENTIALS });
-  } catch {
+  // Render's free tier can return a transient 502/503 while waking up; those gateway
+  // responses lack CORS headers, so browsers report them as a "CORS error".
+  // Retry uploads once before surfacing a failure.
+  const isUpload = init.body instanceof FormData;
+  let response: Response | null = null;
+  for (let attempt = 0; attempt < (isUpload ? 2 : 1); attempt++) {
+    try {
+      response = await fetch(apiUrl(path), { ...init, headers, credentials: API_CREDENTIALS });
+      if (!isUpload || response.status < 500 || response.status > 599) break;
+    } catch {
+      // Retry transient network failures for uploads once.
+    }
+    if (isUpload && attempt === 0) await new Promise((r) => setTimeout(r, 800));
+  }
+  if (!response) {
     throw new ApiError(0, 'Could not reach the server. Check your connection and try again.');
   }
   if (!response.ok) {
