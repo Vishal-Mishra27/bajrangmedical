@@ -22,9 +22,9 @@ logo-based **Saffron Espresso** theme (`docs/COLOR-THEMES.md`) and saves the cho
 |---|---|---|
 | `ink` | `#10241F` | `#2C1404` |
 | `pine` | `#0E4F42` | `#4D2B11` |
-| `mint` | `#DCEFE7` | `#F7ECD8` |
+| `mint` | `#DCEFE7` | `#FEF0D6` |
 | `paper` | `#F8FAF9` | `#FDF9F0` |
-| `brass` | `#B08D57` | `#B96A0B` |
+| `brass` | `#B08D57` | `#FBB023` |
 | `danger` | `#B42318` | `#B42318` |
 
 Tokens are driven by CSS variables in `client/src/index.css` so opacity utilities

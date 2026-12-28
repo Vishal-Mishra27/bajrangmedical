@@ -1,5 +1,4 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import bcrypt from 'bcryptjs';
 import type { NextFunction, Request, Response } from 'express';
 import type { Env } from './config/env.js';
 import type { Store } from './store/types.js';
@@ -21,12 +20,17 @@ declare module 'express-serve-static-core' {
   }
 }
 
-export function hashPassword(password: string): Promise<string> {
-  return bcrypt.hash(password, 12);
-}
-
-export function verifyPassword(password: string, hash: string): Promise<boolean> {
-  return bcrypt.compare(password, hash);
+// Admin password is stored as plain text in DB per owner request.
+// Backward compat: accept existing bcrypt hashes so deployed admins are not locked out.
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  if (typeof password !== 'string' || typeof stored !== 'string') return false;
+  if (stored.startsWith('$2a$') || stored.startsWith('$2b$') || stored.startsWith('$2y$')) {
+    const { default: bcrypt } = await import('bcryptjs');
+    return bcrypt.compare(password, stored);
+  }
+  const a = Buffer.from(password);
+  const b = Buffer.from(stored);
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 function sign(data: string, secret: string): string {

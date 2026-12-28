@@ -1,5 +1,4 @@
 import '../config/dotenv.js';
-import { hashPassword } from '../auth.js';
 import { loadEnv } from '../config/env.js';
 import { connectStore } from '../db.js';
 
@@ -9,7 +8,7 @@ async function main() {
     throw new Error('seed:admin requires MongoDB (USE_MEMORY_DB cannot persist admins)');
   }
   const store = await connectStore(env);
-  await store.upsertAdmin(env.ADMIN_EMAIL, await hashPassword(env.ADMIN_PASSWORD));
+  await store.upsertAdmin(env.ADMIN_EMAIL, env.ADMIN_PASSWORD);
   console.log(`Admin ready: ${env.ADMIN_EMAIL}`);
   process.exit(0);
 }

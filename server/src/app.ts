@@ -18,7 +18,7 @@ import {
 import type { Env } from './config/env.js';
 import { adminStockRouter, publicStockRouter } from './routes/stock.js';
 import { uploadRouter } from './routes/upload.js';
-import { loginSchema, pharmacistSchema, profileSchema } from './schemas.js';
+import { changePasswordSchema, loginSchema, pharmacistSchema, profileSchema } from './schemas.js';
 import type { Store } from './store/types.js';
 
 export function createApp(env: Env, store: Store) {
@@ -112,7 +112,7 @@ export function createApp(env: Env, store: Store) {
     try {
       const { email, password } = loginSchema.parse(req.body);
       const admin = await store.findAdminByEmail(email);
-      if (!admin || !(await verifyPassword(password, admin.passwordHash))) {
+      if (!admin || !(await verifyPassword(password, admin.password))) {
         res.status(401).json({ error: 'Invalid email or password' });
         return;
       }
@@ -134,6 +134,23 @@ export function createApp(env: Env, store: Store) {
 
   app.get('/api/auth/me', (req, res) => {
     res.json({ authenticated: Boolean(req.adminEmail), email: req.adminEmail ?? null });
+  });
+
+  app.post('/api/admin/password', requireAdmin, async (req, res, next) => {
+    try {
+      const { currentPassword, newPassword } = changePasswordSchema.parse(req.body);
+      const admin = await store.findAdminByEmail(req.adminEmail!);
+      if (!admin || !(await verifyPassword(currentPassword, admin.password))) {
+        res.status(400).json({ error: 'Current password is incorrect' });
+        return;
+      }
+      await store.upsertAdmin(req.adminEmail!, newPassword);
+      const jti = createCsrfToken(env.SESSION_SECRET);
+      await store.setActiveSession(req.adminEmail!, jti);
+      const token = createSessionToken(req.adminEmail!, jti, env.SESSION_SECRET);
+      res.cookie('pharmacy_session', token, cookieOptions(env, true));
+      res.json({ ok: true, token });
+    } catch (err) { next(err); }
   });
 
   // Admin profile & pharmacists

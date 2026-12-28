@@ -1,7 +1,6 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
-import { hashPassword } from './auth.js';
 import { loadContent } from './config/content.js';
 import { loadEnv } from './config/env.js';
 import { MemoryStore } from './store/memory.js';
@@ -20,7 +19,7 @@ let app: ReturnType<typeof createApp>;
 beforeEach(async () => {
   store = new MemoryStore();
   await store.ensureSeeded(loadContent());
-  await store.upsertAdmin('admin@example.com', await hashPassword('password123'));
+  await store.upsertAdmin('admin@example.com', 'password123');
   app = createApp(env, store);
 });
 
@@ -111,6 +110,34 @@ describe('Phase 2 – public & auth API', () => {
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
     expect(after.body.authenticated).toBe(false);
+  });
+
+  it('changes admin password and accepts the new password', async () => {
+    const agent = request.agent(app);
+    const login = await agent.post('/api/auth/login')
+      .send({ email: 'admin@example.com', password: 'password123' })
+      .expect(200);
+    const csrf = (login.headers['set-cookie'] as unknown as string[])
+      .find((c) => c.startsWith('pharmacy_csrf='))!.split(';')[0].split('=')[1];
+
+    await agent.post('/api/admin/password')
+      .set('x-csrf-token', csrf)
+      .send({ currentPassword: 'wrong', newPassword: 'newpassword123' })
+      .expect(400);
+
+    const changed = await agent.post('/api/admin/password')
+      .set('x-csrf-token', csrf)
+      .send({ currentPassword: 'password123', newPassword: 'newpassword123' })
+      .expect(200);
+    expect(changed.body.ok).toBe(true);
+    expect(typeof changed.body.token).toBe('string');
+
+    await request(app).post('/api/auth/login')
+      .send({ email: 'admin@example.com', password: 'password123' })
+      .expect(401);
+    await request(app).post('/api/auth/login')
+      .send({ email: 'admin@example.com', password: 'newpassword123' })
+      .expect(200);
   });
 });
 

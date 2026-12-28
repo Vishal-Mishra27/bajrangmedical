@@ -3,7 +3,9 @@ import mongoose, { Schema, type InferSchemaType, type Model } from 'mongoose';
 const adminUserSchema = new Schema(
   {
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    passwordHash: { type: String, required: true },
+    // Stored as plain text per owner request (no hash).
+    password: { type: String, default: '' },
+    passwordHash: { type: String, default: '' },
     activeSessionId: { type: String, default: null },
     createdAt: { type: Date, default: Date.now },
   },

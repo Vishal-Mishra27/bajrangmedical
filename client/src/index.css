@@ -16,17 +16,18 @@
   --color-muted: 74 97 91;
 }
 
-/* Optional logo-based alternate theme (Saffron Espresso), activated by the theme switcher. */
+/* Optional logo-based alternate theme (Saffron Espresso), activated by the theme switcher.
+   Sampled from logo 1.jpeg: chocolate brown #4D2B11 + marigold yellow #FBB023 + warm ivory. */
 :root[data-theme='saffron'] {
   --color-ink: 44 20 4;
   --color-pine: 77 43 17;
-  --color-mint: 247 236 216;
+  --color-mint: 254 240 214;
   --color-paper: 253 249 240;
-  --color-brass: 185 106 11;
+  --color-brass: 251 176 35;
   --color-danger: 180 35 24;
-  --color-callout: 252 232 198;
+  --color-callout: 253 235 198;
   --color-error-soft: 253 241 239;
-  --color-focus: 185 106 11;
+  --color-focus: 240 129 30;
   --color-muted: 107 81 59;
 }
 

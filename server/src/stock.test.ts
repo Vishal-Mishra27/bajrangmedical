@@ -1,7 +1,6 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
-import { hashPassword } from './auth.js';
 import { loadContent } from './config/content.js';
 import { loadEnv } from './config/env.js';
 import { isExpired, parseStockFile, toPublishedItem } from './stock.js';
@@ -33,7 +32,7 @@ async function loggedInAgent() {
 beforeEach(async () => {
   store = new MemoryStore();
   await store.ensureSeeded(loadContent());
-  await store.upsertAdmin('admin@example.com', await hashPassword('password123'));
+  await store.upsertAdmin('admin@example.com', 'password123');
   app = createApp(env, store);
 });
 

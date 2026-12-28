@@ -3,7 +3,7 @@ import type { ShopContent } from '../config/content.js';
 export interface AdminUserRecord {
   id: string;
   email: string;
-  passwordHash: string;
+  password: string;
   activeSessionId: string | null;
   createdAt: Date;
 }
@@ -93,7 +93,7 @@ export interface PublicStockResult {
 export interface Store {
   ensureSeeded(content: ShopContent): Promise<void>;
   findAdminByEmail(email: string): Promise<AdminUserRecord | null>;
-  upsertAdmin(email: string, passwordHash: string): Promise<void>;
+  upsertAdmin(email: string, password: string): Promise<void>;
   setActiveSession(email: string, sessionId: string | null): Promise<void>;
 
   getProfile(): Promise<ShopProfileRecord>;

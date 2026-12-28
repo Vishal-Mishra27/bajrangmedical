@@ -231,7 +231,7 @@ export default function AdminPage() {
             {meta?.publishReminder && (
               <FeedbackBanner tone="warning">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-brass" aria-hidden="true" />
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-pine" aria-hidden="true" />
                   <span>
                     <strong>Weekly stock update due.</strong>{' '}
                     {meta.updatedOn

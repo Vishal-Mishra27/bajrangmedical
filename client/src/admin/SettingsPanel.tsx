@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Pencil, Plus, Save, Trash2, Upload, X } from 'lucide-react';
+import { KeyRound, Pencil, Plus, Save, Trash2, Upload, X } from 'lucide-react';
 import { ApiError, type Pharmacist, type ShopProfile } from '../api';
-import { createPharmacist, deletePharmacist, getAdminPharmacists, updatePharmacist, updateProfile, uploadPharmacistPhoto } from './api';
+import { changePassword, createPharmacist, deletePharmacist, getAdminPharmacists, updatePharmacist, updateProfile, uploadImage, uploadPharmacistPhoto } from './api';
 import { FeedbackBanner, Field, TextArea, TextInput } from './fields';
 import { primaryButton, secondaryButton } from '../components/ui';
 import type { PanelProps } from './shared';
@@ -18,6 +18,12 @@ export default function SettingsPanel({ notify, profile, refreshProfile }: Panel
   const [editor, setEditor] = useState<PharmacistEditor | null>(null);
   const [editorError, setEditorError] = useState<string | null>(null);
   const [savingPharmacist, setSavingPharmacist] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [pwCurrent, setPwCurrent] = useState('');
+  const [pwNext, setPwNext] = useState('');
+  const [pwConfirm, setPwConfirm] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
 
   useEffect(() => {
     if (profile && !form) setForm(profile);
@@ -117,6 +123,47 @@ export default function SettingsPanel({ notify, profile, refreshProfile }: Panel
     }
   }
 
+  async function handleLogoUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 1024 * 1024) {
+      notify('error', 'Upload a JPG or PNG logo under 1 MB.');
+      return;
+    }
+    setUploadingLogo(true);
+    try {
+      const { url } = await uploadImage(file);
+      setForm((prev) => (prev ? { ...prev, logo: url } : prev));
+      notify('success', 'Logo uploaded. Click "Save shop details" to publish it.');
+    } catch (err) {
+      notify('error', err instanceof ApiError ? err.message : 'Could not upload logo');
+    } finally {
+      setUploadingLogo(false);
+    }
+  }
+
+  async function submitPassword(e: FormEvent) {
+    e.preventDefault();
+    setPasswordError(null);
+    if (pwNext.length < 8) { setPasswordError('New password must be at least 8 characters.'); return; }
+    if (pwNext !== pwConfirm) { setPasswordError('New password and confirmation do not match.'); return; }
+    setSavingPassword(true);
+    try {
+      await changePassword(pwCurrent, pwNext);
+      setPwCurrent('');
+      setPwNext('');
+      setPwConfirm('');
+      notify('success', 'Password changed.');
+    } catch (err) {
+      const message = err instanceof ApiError ? err.message : 'Could not change password';
+      setPasswordError(message);
+      notify('error', message);
+    } finally {
+      setSavingPassword(false);
+    }
+  }
+
   function validPhotoUrl(url: string): string | null {
     return url && (url.startsWith('/uploads/') || url.startsWith('http')) ? url : null;
   }
@@ -168,8 +215,20 @@ export default function SettingsPanel({ notify, profile, refreshProfile }: Panel
                 </Field>
               </div>
               <div className="sm:col-span-2">
-                <Field label="Shop logo URL" hint="Optional https:// link to your real shop logo image">
-                  <TextInput type="text" inputMode="url" value={form.logo} onChange={(e) => setField('logo', e.target.value)} placeholder="https://..." />
+                <Field label="Shop logo" hint="Paste a logo link or upload a JPG/PNG (max 1 MB), then save shop details.">
+                  <div className="space-y-3">
+                    <TextInput type="text" inputMode="url" value={form.logo} onChange={(e) => setField('logo', e.target.value)} placeholder="https://... or /uploads/..." />
+                    <div className="flex flex-wrap items-center gap-3">
+                      <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-input border border-pine px-4 text-sm font-semibold text-pine hover:bg-mint/60">
+                        <Upload className="h-4 w-4" aria-hidden="true" />
+                        {uploadingLogo ? 'Uploading...' : 'Upload logo'}
+                        <input type="file" accept="image/jpeg,image/png" className="sr-only" disabled={uploadingLogo} onChange={(e) => void handleLogoUpload(e)} />
+                      </label>
+                      {validPhotoUrl(form.logo) && (
+                        <img src={assetUrl(form.logo)} alt="Shop logo preview" className="h-14 w-14 rounded-input border border-ink/10 bg-paper object-contain p-1" />
+                      )}
+                    </div>
+                  </div>
                 </Field>
               </div>
             </div>
@@ -283,6 +342,32 @@ export default function SettingsPanel({ notify, profile, refreshProfile }: Panel
             })}
           </ul>
         )}
+      </section>
+
+      <section className="rounded-card border border-ink/10 bg-white p-6 sm:p-8">
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-[0.14em] text-pine">Account security</p>
+          <h2 className="mt-1 font-heading text-lg font-semibold">Change admin password</h2>
+          <p className="mt-1 text-sm text-ink/80">Use a strong password with at least 8 characters.</p>
+        </div>
+        {passwordError && <div className="mt-4"><FeedbackBanner tone="error">{passwordError}</FeedbackBanner></div>}
+        <form onSubmit={submitPassword} className="mt-5 grid gap-4 sm:max-w-lg">
+          <Field label="Current password" required>
+            <TextInput type="password" autoComplete="current-password" required value={pwCurrent} onChange={(e) => setPwCurrent(e.target.value)} />
+          </Field>
+          <Field label="New password" required hint="At least 8 characters.">
+            <TextInput type="password" autoComplete="new-password" required value={pwNext} onChange={(e) => setPwNext(e.target.value)} />
+          </Field>
+          <Field label="Confirm new password" required>
+            <TextInput type="password" autoComplete="new-password" required value={pwConfirm} onChange={(e) => setPwConfirm(e.target.value)} />
+          </Field>
+          <div className="pt-1">
+            <button type="submit" disabled={savingPassword} className={`${primaryButton} disabled:opacity-50`}>
+              <KeyRound className="h-4 w-4" aria-hidden="true" />
+              {savingPassword ? 'Changing...' : 'Change password'}
+            </button>
+          </div>
+        </form>
       </section>
 
       {editor && (

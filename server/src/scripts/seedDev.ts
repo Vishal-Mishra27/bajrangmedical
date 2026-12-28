@@ -1,6 +1,5 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { hashPassword } from '../auth.js';
 import { loadEnv } from '../config/env.js';
 import { connectStore } from '../db.js';
 import { toPublishedItem } from '../stock.js';
@@ -26,7 +25,7 @@ async function main() {
   const env = loadEnv();
   if (env.NODE_ENV === 'production') throw new Error('seed:dev is development only');
   const store = await connectStore(env);
-  await store.upsertAdmin(env.ADMIN_EMAIL, await hashPassword(env.ADMIN_PASSWORD));
+  await store.upsertAdmin(env.ADMIN_EMAIL, env.ADMIN_PASSWORD);
   const snapshot = await seedDevStock(store);
   console.log(`Development sample data ready: ${snapshot.itemCount} dummy items, snapshot v${snapshot.version}`);
   process.exit(0);

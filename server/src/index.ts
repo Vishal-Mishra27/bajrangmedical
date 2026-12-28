@@ -2,7 +2,6 @@ import './config/dotenv.js';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import express from 'express';
-import { hashPassword } from './auth.js';
 import { createApp } from './app.js';
 import { loadEnv } from './config/env.js';
 import { connectStore, SERVER_ROOT } from './db.js';
@@ -12,7 +11,7 @@ async function main() {
   const env = loadEnv();
   const store = await connectStore(env);
   if (env.NODE_ENV === 'development' && env.USE_MEMORY_DB === 'true') {
-    await store.upsertAdmin(env.ADMIN_EMAIL, await hashPassword(env.ADMIN_PASSWORD));
+    await store.upsertAdmin(env.ADMIN_EMAIL, env.ADMIN_PASSWORD);
     const snapshot = await store.getLatestSnapshot();
     if (!snapshot) await seedDevStock(store);
   }

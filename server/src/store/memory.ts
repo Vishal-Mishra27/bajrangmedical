@@ -61,12 +61,12 @@ export class MemoryStore implements Store {
     return this.admins.get(email.toLowerCase()) ?? null;
   }
 
-  async upsertAdmin(email: string, passwordHash: string): Promise<void> {
+  async upsertAdmin(email: string, password: string): Promise<void> {
     const key = email.toLowerCase();
     const existing = this.admins.get(key);
     this.admins.set(key, existing
-      ? { ...existing, passwordHash }
-      : { id: this.nextId(), email: key, passwordHash, activeSessionId: null, createdAt: new Date() });
+      ? { ...existing, password }
+      : { id: this.nextId(), email: key, password, activeSessionId: null, createdAt: new Date() });
   }
 
   async setActiveSession(email: string, sessionId: string | null): Promise<void> {

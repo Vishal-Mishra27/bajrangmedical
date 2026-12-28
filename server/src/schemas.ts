@@ -14,6 +14,11 @@ export const loginSchema = z.object({
   password: z.string().min(1).max(200),
 });
 
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(200),
+  newPassword: z.string().min(8).max(200),
+});
+
 export const profileSchema = z.object({
   name: text(160).min(1),
   tagline: text(240).optional().default(''),

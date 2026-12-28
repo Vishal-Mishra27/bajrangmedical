@@ -111,19 +111,20 @@ export class MongoStore implements Store {
   async findAdminByEmail(email: string): Promise<AdminUserRecord | null> {
     const doc = await AdminUser.findOne({ email: email.toLowerCase() }).lean();
     if (!doc) return null;
+    const raw = doc as Record<string, unknown>;
     return {
-      id: idOf(doc._id),
-      email: doc.email,
-      passwordHash: doc.passwordHash,
-      activeSessionId: doc.activeSessionId ?? null,
-      createdAt: doc.createdAt instanceof Date ? doc.createdAt : new Date(),
+      id: idOf(raw._id),
+      email: String(raw.email ?? ''),
+      password: String(raw.password || raw.passwordHash || ''),
+      activeSessionId: (raw.activeSessionId as string | null) ?? null,
+      createdAt: raw.createdAt instanceof Date ? raw.createdAt : new Date(),
     };
   }
 
-  async upsertAdmin(email: string, passwordHash: string): Promise<void> {
+  async upsertAdmin(email: string, password: string): Promise<void> {
     await AdminUser.updateOne(
       { email: email.toLowerCase() },
-      { $set: { passwordHash }, $setOnInsert: { createdAt: new Date() } },
+      { $set: { password }, $unset: { passwordHash: '' }, $setOnInsert: { createdAt: new Date() } },
       { upsert: true },
     );
   }

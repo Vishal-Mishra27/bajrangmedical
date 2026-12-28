@@ -160,6 +160,21 @@ export function uploadPharmacistPhoto(id: string, file: File): Promise<Pharmacis
   });
 }
 
+export function uploadImage(file: File): Promise<{ url: string }> {
+  const form = new FormData();
+  form.append('file', file);
+  return request('/api/admin/upload/image', { method: 'POST', body: form });
+}
+
+export async function changePassword(currentPassword: string, newPassword: string): Promise<{ ok: boolean }> {
+  const result = await request<{ ok: boolean; token?: string }>('/api/admin/password', {
+    method: 'POST',
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+  if (result.token) setAdminToken(result.token);
+  return { ok: result.ok };
+}
+
 export function listDraftStock(): Promise<DraftStockItem[]> {
   return apiGet<DraftStockItem[]>('/api/admin/stock');
 }
