@@ -5,7 +5,10 @@ const optionalUrl = z
   .string()
   .trim()
   .max(500)
-  .refine((v) => v === '' || /^https?:\/\//i.test(v), 'Must be an http(s) URL')
+  .refine(
+    (v) => v === '' || /^https?:\/\//i.test(v) || /^\/uploads\/[A-Za-z0-9._-]+$/.test(v),
+    'Must be an http(s) URL or an uploaded /uploads/ image',
+  )
   .optional()
   .default('');
 
@@ -24,7 +27,13 @@ export const profileSchema = z.object({
   tagline: text(240).optional().default(''),
   phone: text(40).optional().default(''),
   whatsapp: text(40).optional().default(''),
-  email: z.union([z.literal(''), z.string().trim().email()]).optional().default(''),
+  email: z
+    .string()
+    .trim()
+    .max(160)
+    .refine((v) => v === '' || z.string().email().safeParse(v).success, 'Invalid email')
+    .optional()
+    .default(''),
   address: text(600).optional().default(''),
   mapUrl: optionalUrl,
   hours: text(300).optional().default(''),

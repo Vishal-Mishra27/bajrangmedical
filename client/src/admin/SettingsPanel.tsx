@@ -10,6 +10,18 @@ import { assetUrl } from '../config';
 type PharmacistEditor = { id?: string; name: string; regNo: string; validTill: string; photo: File | null };
 const EMPTY_PHARMACIST: PharmacistEditor = { name: '', regNo: '', validTill: '', photo: null };
 
+/** Show seeded {{PLACEHOLDER}} values as empty inputs so optional fields stay valid until filled. */
+function clearPlaceholders(profile: ShopProfile): ShopProfile {
+  const next = { ...profile };
+  for (const key of Object.keys(next) as Array<keyof ShopProfile>) {
+    const value = next[key];
+    if (typeof value === 'string' && /^\{\{[^}]+\}\}$/.test(value.trim())) {
+      (next as Record<string, unknown>)[key] = '';
+    }
+  }
+  return next;
+}
+
 export default function SettingsPanel({ notify, profile, refreshProfile }: PanelProps) {
   const [form, setForm] = useState<ShopProfile | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -26,7 +38,7 @@ export default function SettingsPanel({ notify, profile, refreshProfile }: Panel
   const [passwordError, setPasswordError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (profile && !form) setForm(profile);
+    if (profile && !form) setForm(clearPlaceholders(profile));
   }, [profile, form]);
 
   const loadPharmacists = useCallback(async () => {
@@ -187,7 +199,7 @@ export default function SettingsPanel({ notify, profile, refreshProfile }: Panel
             <h2 className="font-heading text-lg font-semibold">1. Shop identity &amp; contact</h2>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <Field label="Shop name" required>
-                <TextInput required value={form.name} onChange={(e) => setField('name', e.target.value)} />
+                <TextInput required value={form.name} onChange={(e) => setField('name', e.target.value)} placeholder="Your shop name as on licence" />
               </Field>
               <Field label="Tagline">
                 <TextInput value={form.tagline} onChange={(e) => setField('tagline', e.target.value)} />

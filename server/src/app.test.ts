@@ -191,3 +191,32 @@ describe('CORS for all origins (separate backend host)', () => {
     expect(cookies.some((c) => c.startsWith('pharmacy_csrf=') && c.includes('SameSite=None') && c.includes('Secure'))).toBe(true);
   });
 });
+
+describe('Profile validation with uploaded images', () => {
+  async function login() {
+    const res = await request(app).post('/api/auth/login')
+      .send({ email: 'admin@example.com', password: 'password123' })
+      .expect(200);
+    return res.body.token as string;
+  }
+
+  it('accepts an uploaded /uploads/ logo and empty optional email/mapUrl', async () => {
+    const token = await login();
+    const saved = await request(app).put('/api/admin/profile')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: 'Test Pharmacy', logo: '/uploads/image-1234.jpg', email: '', mapUrl: '', phone: '   ' })
+      .expect(200);
+    expect(saved.body.logo).toBe('/uploads/image-1234.jpg');
+    expect(saved.body.email).toBe('');
+  });
+
+  it('still rejects invalid email and non-http external URLs', async () => {
+    const token = await login();
+    const bad = await request(app).put('/api/admin/profile')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: 'Test Pharmacy', email: '{{EMAIL}}', mapUrl: 'not-a-url' })
+      .expect(400);
+    expect(bad.body.error).toBe('Validation failed');
+    expect(bad.body.issues.map((i: { path: string }) => i.path)).toEqual(expect.arrayContaining(['email', 'mapUrl']));
+  });
+});
