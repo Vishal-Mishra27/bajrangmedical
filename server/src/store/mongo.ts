@@ -117,6 +117,7 @@ export class MongoStore implements Store {
       email: String(raw.email ?? ''),
       password: String(raw.password || raw.passwordHash || ''),
       activeSessionId: (raw.activeSessionId as string | null) ?? null,
+      activeSessions: Array.isArray(raw.activeSessions) ? raw.activeSessions.map(String) : [],
       createdAt: raw.createdAt instanceof Date ? raw.createdAt : new Date(),
     };
   }
@@ -124,13 +125,36 @@ export class MongoStore implements Store {
   async upsertAdmin(email: string, password: string): Promise<void> {
     await AdminUser.updateOne(
       { email: email.toLowerCase() },
-      { $set: { password }, $unset: { passwordHash: '' }, $setOnInsert: { createdAt: new Date() } },
+      {
+        $set: { password, activeSessionId: null, activeSessions: [] },
+        $unset: { passwordHash: '' },
+        $setOnInsert: { createdAt: new Date() },
+      },
       { upsert: true },
     );
   }
 
-  async setActiveSession(email: string, sessionId: string | null): Promise<void> {
-    await AdminUser.updateOne({ email: email.toLowerCase() }, { $set: { activeSessionId: sessionId } });
+  async addSession(email: string, sessionId: string): Promise<void> {
+    const doc = await AdminUser.findOne({ email: email.toLowerCase() }).lean();
+    const legacy = typeof doc?.activeSessionId === 'string' && doc.activeSessionId ? [doc.activeSessionId] : [];
+    const sessions = [
+      ...new Set([...(Array.isArray(doc?.activeSessions) ? doc.activeSessions.map(String) : []), ...legacy]),
+    ].filter((id) => id !== sessionId);
+    await AdminUser.updateOne(
+      { email: email.toLowerCase() },
+      { $set: { activeSessionId: sessionId, activeSessions: [...sessions, sessionId].slice(-10) } },
+    );
+  }
+
+  async removeSession(email: string, sessionId: string): Promise<void> {
+    const doc = await AdminUser.findOne({ email: email.toLowerCase() }).lean();
+    if (!doc) return;
+    const remaining = (Array.isArray(doc.activeSessions) ? doc.activeSessions.map(String) : [])
+      .filter((id) => id !== sessionId);
+    await AdminUser.updateOne(
+      { email: email.toLowerCase() },
+      { $set: { activeSessions: remaining, activeSessionId: remaining.at(-1) ?? null } },
+    );
   }
 
   async getProfile(): Promise<ShopProfileRecord> {

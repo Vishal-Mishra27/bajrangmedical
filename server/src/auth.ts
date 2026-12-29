@@ -16,6 +16,7 @@ export interface SessionPayload {
 declare module 'express-serve-static-core' {
   interface Request {
     adminEmail?: string;
+    adminSessionId?: string;
     store: Store;
   }
 }
@@ -92,8 +93,12 @@ export function sessionMiddleware(env: Env) {
     const payload = verifySessionToken(bearerToken(req) ?? req.cookies?.[SESSION_COOKIE], env.SESSION_SECRET);
     if (!payload) return next();
     const admin = await req.store.findAdminByEmail(payload.email);
-    if (admin?.activeSessionId === payload.jti) {
+    const valid = admin && (
+      admin.activeSessions.includes(payload.jti) || admin.activeSessionId === payload.jti
+    );
+    if (valid) {
       req.adminEmail = payload.email;
+      req.adminSessionId = payload.jti;
     }
     next();
   };

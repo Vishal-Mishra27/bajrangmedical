@@ -65,13 +65,22 @@ export class MemoryStore implements Store {
     const key = email.toLowerCase();
     const existing = this.admins.get(key);
     this.admins.set(key, existing
-      ? { ...existing, password }
-      : { id: this.nextId(), email: key, password, activeSessionId: null, createdAt: new Date() });
+      ? { ...existing, password, activeSessionId: null, activeSessions: [] }
+      : { id: this.nextId(), email: key, password, activeSessionId: null, activeSessions: [], createdAt: new Date() });
   }
 
-  async setActiveSession(email: string, sessionId: string | null): Promise<void> {
+  async addSession(email: string, sessionId: string): Promise<void> {
     const admin = this.admins.get(email.toLowerCase());
-    if (admin) admin.activeSessionId = sessionId;
+    if (!admin) return;
+    admin.activeSessionId = sessionId;
+    admin.activeSessions = [...admin.activeSessions.filter((id) => id !== sessionId), sessionId].slice(-10);
+  }
+
+  async removeSession(email: string, sessionId: string): Promise<void> {
+    const admin = this.admins.get(email.toLowerCase());
+    if (!admin) return;
+    admin.activeSessions = admin.activeSessions.filter((id) => id !== sessionId);
+    if (admin.activeSessionId === sessionId) admin.activeSessionId = admin.activeSessions.at(-1) ?? null;
   }
 
   async getProfile(): Promise<ShopProfileRecord> {

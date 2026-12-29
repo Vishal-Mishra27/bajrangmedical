@@ -7,6 +7,7 @@ const adminUserSchema = new Schema(
     password: { type: String, default: '' },
     passwordHash: { type: String, default: '' },
     activeSessionId: { type: String, default: null },
+    activeSessions: { type: [String], default: [] },
     createdAt: { type: Date, default: Date.now },
   },
   { timestamps: false },

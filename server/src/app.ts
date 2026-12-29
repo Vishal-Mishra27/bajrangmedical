@@ -117,7 +117,7 @@ export function createApp(env: Env, store: Store) {
         return;
       }
       const jti = createCsrfToken(env.SESSION_SECRET);
-      await store.setActiveSession(email, jti);
+      await store.addSession(email, jti);
       const token = createSessionToken(email, jti, env.SESSION_SECRET);
       res.cookie('pharmacy_session', token, cookieOptions(env, true));
       res.json({ ok: true, email, token });
@@ -126,7 +126,7 @@ export function createApp(env: Env, store: Store) {
 
   app.post('/api/auth/logout', async (req, res, next) => {
     try {
-      if (req.adminEmail) await store.setActiveSession(req.adminEmail, null);
+      if (req.adminEmail && req.adminSessionId) await store.removeSession(req.adminEmail, req.adminSessionId);
       res.clearCookie('pharmacy_session', cookieOptions(env, true, 0));
       res.json({ ok: true });
     } catch (err) { next(err); }
@@ -146,7 +146,7 @@ export function createApp(env: Env, store: Store) {
       }
       await store.upsertAdmin(req.adminEmail!, newPassword);
       const jti = createCsrfToken(env.SESSION_SECRET);
-      await store.setActiveSession(req.adminEmail!, jti);
+      await store.addSession(req.adminEmail!, jti);
       const token = createSessionToken(req.adminEmail!, jti, env.SESSION_SECRET);
       res.cookie('pharmacy_session', token, cookieOptions(env, true));
       res.json({ ok: true, token });

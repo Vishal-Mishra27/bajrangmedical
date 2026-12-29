@@ -4,7 +4,10 @@ export interface AdminUserRecord {
   id: string;
   email: string;
   password: string;
+  /** Legacy single-session field (kept for backward compatibility). */
   activeSessionId: string | null;
+  /** All currently valid session IDs, so multiple tabs/devices can stay signed in. */
+  activeSessions: string[];
   createdAt: Date;
 }
 
@@ -94,7 +97,8 @@ export interface Store {
   ensureSeeded(content: ShopContent): Promise<void>;
   findAdminByEmail(email: string): Promise<AdminUserRecord | null>;
   upsertAdmin(email: string, password: string): Promise<void>;
-  setActiveSession(email: string, sessionId: string | null): Promise<void>;
+  addSession(email: string, sessionId: string): Promise<void>;
+  removeSession(email: string, sessionId: string): Promise<void>;
 
   getProfile(): Promise<ShopProfileRecord>;
   updateProfile(data: ShopProfileRecord): Promise<ShopProfileRecord>;

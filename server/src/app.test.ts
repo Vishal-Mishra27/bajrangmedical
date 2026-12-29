@@ -112,6 +112,25 @@ describe('Phase 2 – public & auth API', () => {
     expect(after.body.authenticated).toBe(false);
   });
 
+  it('keeps multiple admin sessions valid and logs out only the current session', async () => {
+    const first = await request(app).post('/api/auth/login')
+      .send({ email: 'admin@example.com', password: 'password123' })
+      .expect(200);
+    const second = await request(app).post('/api/auth/login')
+      .send({ email: 'admin@example.com', password: 'password123' })
+      .expect(200);
+    const firstToken = first.body.token as string;
+    const secondToken = second.body.token as string;
+
+    await request(app).get('/api/auth/me').set('Authorization', `Bearer ${firstToken}`).expect(200)
+      .expect((res) => expect(res.body.authenticated).toBe(true));
+    await request(app).post('/api/auth/logout').set('Authorization', `Bearer ${firstToken}`).expect(200);
+    await request(app).get('/api/auth/me').set('Authorization', `Bearer ${firstToken}`).expect(200)
+      .expect((res) => expect(res.body.authenticated).toBe(false));
+    await request(app).get('/api/auth/me').set('Authorization', `Bearer ${secondToken}`).expect(200)
+      .expect((res) => expect(res.body.authenticated).toBe(true));
+  });
+
   it('changes admin password and accepts the new password', async () => {
     const agent = request.agent(app);
     const login = await agent.post('/api/auth/login')
