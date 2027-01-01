@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import request from 'supertest';
@@ -8,6 +8,11 @@ import { loadContent } from './config/content.js';
 import { loadEnv } from './config/env.js';
 import { restoreUploads, uploadDir } from './config/uploads.js';
 import { MemoryStore } from './store/memory.js';
+import { decodeUploadData } from './store/mongo.js';
+
+function filenameFromUrl(url: string): string {
+  return new URL(url).pathname.replace('/uploads/', '');
+}
 
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
@@ -48,16 +53,18 @@ describe('Backend upload folder', () => {
       .attach('file', PNG, { filename: 'logo.png', contentType: 'image/png' })
       .expect(200);
     const url = uploaded.body.url as string;
-    expect(url).toMatch(/^\/uploads\/image-[0-9a-f-]+\.png$/);
-    expect(existsSync(resolve(uploadDir(env), url.replace('/uploads/', '')))).toBe(true);
-    expect(await store.getUploadBlob(url.replace('/uploads/', ''))).not.toBeNull();
+    expect(url).toMatch(/^https?:\/\/[^/]+\/uploads\/image-[0-9a-f-]+\.png$/);
+    const filename = filenameFromUrl(url);
+    expect(existsSync(resolve(uploadDir(env), filename))).toBe(true);
+    expect((await store.getUploadBlob(filename))?.data.equals(PNG)).toBe(true);
 
-    const served = await request(app).get(url)
+    const served = await request(app).get(`/uploads/${filename}`)
       .set('Origin', 'https://www.bajrangmedical.com')
       .expect(200);
     expect(served.headers['content-type']).toBe('image/png');
     expect(served.headers['cross-origin-resource-policy']).toBe('cross-origin');
     expect(served.headers['access-control-allow-origin']).toBe('https://www.bajrangmedical.com');
+    expect(Buffer.from(served.body).equals(PNG)).toBe(true);
   });
 
   it('restores uploaded files into the folder after a deploy wipes local disk', async () => {
@@ -65,7 +72,7 @@ describe('Backend upload folder', () => {
       .set('Authorization', `Bearer ${token}`)
       .attach('file', PNG, { filename: 'photo.png', contentType: 'image/png' })
       .expect(200);
-    const filename = (uploaded.body.url as string).replace('/uploads/', '');
+    const filename = filenameFromUrl(uploaded.body.url as string);
     const path = resolve(uploadDir(env), filename);
     rmSync(path);
     expect(existsSync(path)).toBe(false);
@@ -73,10 +80,12 @@ describe('Backend upload folder', () => {
     await request(app).get(`/uploads/${filename}`).expect(200);
     expect(existsSync(path)).toBe(true);
 
-    rmSync(path);
+    // A zero-byte file from an earlier broken restore must also be repaired.
+    writeFileSync(path, Buffer.alloc(0));
     const restored = await restoreUploads(env, store);
     expect(restored).toBeGreaterThanOrEqual(1);
     expect(existsSync(path)).toBe(true);
+    expect(statSync(path).size).toBe(PNG.length);
   });
 
   it('lists uploaded files for Admin and keeps pharmacist photo upload working', async () => {
@@ -88,15 +97,16 @@ describe('Backend upload folder', () => {
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
     expect(list.body.files.length).toBeGreaterThanOrEqual(1);
-    expect(list.body.files[0].url).toMatch(/^\/uploads\/image-/);
+    expect(list.body.files[0].url).toMatch(/^https?:\/\/[^/]+\/uploads\/image-/);
+    expect(list.body.files[0].size).toBe(PNG.length);
 
     const pharmacists = await request(app).get('/api/pharmacists').expect(200);
     const photo = await request(app).post(`/api/admin/pharmacists/${pharmacists.body[0].id}/photo`)
       .set('Authorization', `Bearer ${token}`)
       .attach('photo', PNG, { filename: 'doctor.png', contentType: 'image/png' })
       .expect(200);
-    expect(photo.body.photoUrl).toMatch(/^\/uploads\/image-/);
-    await request(app).get(photo.body.photoUrl).expect(200);
+    expect(photo.body.photoUrl).toMatch(/^https?:\/\/[^/]+\/uploads\/image-/);
+    await request(app).get(`/uploads/${filenameFromUrl(photo.body.photoUrl)}`).expect(200);
   });
 
   it('rejects invalid types and files over 1 MB', async () => {
@@ -116,5 +126,11 @@ describe('Backend upload folder', () => {
   it('does not serve unsafe filenames', async () => {
     await request(app).get('/uploads/..%2F.env').expect(404);
     await request(app).get('/uploads/evil.txt').expect(404);
+  });
+
+  it('decodes BSON Binary data returned by MongoDB .lean()', () => {
+    expect(decodeUploadData({ buffer: new Uint8Array(PNG) }).equals(PNG)).toBe(true);
+    expect(decodeUploadData(new Uint8Array(PNG)).equals(PNG)).toBe(true);
+    expect(decodeUploadData(PNG).equals(PNG)).toBe(true);
   });
 });

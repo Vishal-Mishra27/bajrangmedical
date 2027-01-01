@@ -19,12 +19,22 @@ function idOf(value: unknown): string {
   return String(value);
 }
 
+/** MongoDB .lean() returns BSON Binary for Buffer fields, not a Node Buffer. */
+export function decodeUploadData(value: unknown): Buffer {
+  if (Buffer.isBuffer(value)) return value;
+  if (value instanceof Uint8Array) return Buffer.from(value);
+  if (value && typeof value === 'object' && 'buffer' in value) {
+    const inner = (value as { buffer: unknown }).buffer;
+    if (inner instanceof Uint8Array) return Buffer.from(inner);
+  }
+  return Buffer.alloc(0);
+}
+
 function toUploadBlob(doc: Record<string, unknown>): UploadBlob {
-  const raw = doc.data;
   return {
     filename: String(doc.filename ?? ''),
     mime: String(doc.mime ?? 'application/octet-stream'),
-    data: Buffer.isBuffer(raw) ? raw : Buffer.from(raw instanceof Uint8Array ? raw : []),
+    data: decodeUploadData(doc.data),
     createdAt: doc.createdAt instanceof Date ? doc.createdAt : new Date(),
   };
 }
