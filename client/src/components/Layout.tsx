@@ -341,13 +341,13 @@ function DevBanner({ devStatus }: { devStatus: DevStatus | null }) {
   if (!devStatus?.devPreview) return null;
   return (
     <div className="no-print border-b border-brass/40 bg-callout text-ink">
-      <Container className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-xs sm:text-sm">
+      {/* <Container className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-xs sm:text-sm">
         <span className="rounded-input bg-ink px-2 py-0.5 font-semibold text-white">Development preview</span>
         <span>
           Business details and stock are sample content only. Replace all placeholders before launch.
         </span>
         {devStatus.memoryStore && <span className="text-ink/70">(Temporary in-memory store)</span>}
-      </Container>
+      </Container> */}
     </div>
   );
 }
