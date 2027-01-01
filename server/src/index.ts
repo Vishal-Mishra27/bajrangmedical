@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import express from 'express';
 import { createApp } from './app.js';
 import { loadEnv } from './config/env.js';
+import { ensureUploadDir, restoreUploads } from './config/uploads.js';
 import { connectStore, SERVER_ROOT } from './db.js';
 import { seedDevStock } from './scripts/seedDev.js';
 
@@ -17,8 +18,9 @@ async function main() {
   }
   const app = createApp(env, store);
 
-  const uploadDir = resolve(process.cwd(), env.UPLOAD_DIR);
-  app.use('/uploads', express.static(uploadDir));
+  ensureUploadDir(env);
+  const restored = await restoreUploads(env, store);
+  if (restored > 0) console.log(`Restored ${restored} uploaded image(s) into ${env.UPLOAD_DIR}`);
 
   const clientDist = resolve(SERVER_ROOT, '../client/dist');
   if (env.NODE_ENV === 'production' && existsSync(clientDist)) {

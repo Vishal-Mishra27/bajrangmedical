@@ -13,6 +13,20 @@ const adminUserSchema = new Schema(
   { timestamps: false },
 );
 
+// Mirror of backend upload-folder files so they survive Render deploys/restarts.
+const uploadBlobSchema = new Schema(
+  {
+    filename: { type: String, required: true, unique: true },
+    mime: { type: String, required: true },
+    data: { type: Buffer, required: true },
+    size: { type: Number, required: true },
+    createdAt: { type: Date, default: Date.now },
+  },
+  { timestamps: false },
+);
+
+export const UploadBlob = mongoose.model('UploadBlob', uploadBlobSchema);
+
 const shopProfileSchema = new Schema(
   {
     name: { type: String, required: true },

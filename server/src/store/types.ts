@@ -93,7 +93,18 @@ export interface PublicStockResult {
   version: number | null;
 }
 
+export interface UploadBlob {
+  filename: string;
+  mime: string;
+  data: Buffer;
+  createdAt: Date;
+}
+
 export interface Store {
+  saveUploadBlob(filename: string, mime: string, data: Buffer): Promise<void>;
+  getUploadBlob(filename: string): Promise<UploadBlob | null>;
+  listUploads(): Promise<UploadBlob[]>;
+
   ensureSeeded(content: ShopContent): Promise<void>;
   findAdminByEmail(email: string): Promise<AdminUserRecord | null>;
   upsertAdmin(email: string, password: string): Promise<void>;

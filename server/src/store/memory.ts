@@ -1,5 +1,6 @@
 import type { ShopContent } from '../config/content.js';
 import type {
+  UploadBlob,
   AdminUserRecord,
   PharmacistRecord,
   PublishedItemRecord,
@@ -35,9 +36,22 @@ export class MemoryStore implements Store {
   private drafts = new Map<string, StockItemRecord>();
   private snapshots: StockSnapshotRecord[] = [];
   private published = new Map<string, PublishedItemRecord[]>();
+  private uploads = new Map<string, UploadBlob>();
 
   private nextId(): string {
     return `m_${this.seq++}`;
+  }
+
+  async saveUploadBlob(filename: string, mime: string, data: Buffer): Promise<void> {
+    this.uploads.set(filename, { filename, mime, data: Buffer.from(data), createdAt: new Date() });
+  }
+
+  async getUploadBlob(filename: string): Promise<UploadBlob | null> {
+    return this.uploads.get(filename) ?? null;
+  }
+
+  async listUploads(): Promise<UploadBlob[]> {
+    return [...this.uploads.values()];
   }
 
   async ensureSeeded(content: ShopContent): Promise<void> {

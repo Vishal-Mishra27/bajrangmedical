@@ -3,8 +3,9 @@ dist/
 .env
 .env.*
 !.env.example
-server/uploads/
-uploads/
+/server/uploads/*
+!server/uploads/.gitkeep
+/uploads/
 backups/
 server/config/shop.json
 *.log

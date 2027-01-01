@@ -26,7 +26,7 @@ Copy `.env.example` to `.env` (gitignored) and set:
 | `PUBLIC_SITE_URL` | `https://your-domain.example` (encoded into `/api/qr` and the counter poster) |
 | `VITE_API_URL` | `/api` for same-origin Express (default), or `https://your-backend.example/api` when the API is hosted separately — used by **both** public website and Admin |
 | `CROSS_ORIGIN_API` | `false` for same-origin; `true` when `VITE_API_URL` points to a different origin (sets `SameSite=None; Secure` cookies; HTTPS required). CORS itself is open to all origins, with Admin mutations protected by login + CSRF token |
-| `UPLOAD_DIR` | A persistent path such as `/var/lib/pharmacy/uploads` |
+| `UPLOAD_DIR` | Backend upload folder (default `./uploads` → `server/uploads`). Files are stored physically there and mirrored in MongoDB (`uploadblobs`); on startup or on first request after a deploy wipes local disk, missing files are restored into this folder automatically. A persistent disk/mount may still be used for extra durability |
 | `BACKUP_DIR`, `BACKUP_RETAIN_DAYS` | Off-project backup path (e.g. `/var/backups/pharmacy`) and retention days (default 30) |
 
 ### Environments

@@ -1,8 +1,9 @@
 import mongoose from 'mongoose';
 import type { ShopContent } from '../config/content.js';
-import { AdminUser, Pharmacist, PublishedItem, ShopProfile, StockItem, StockSnapshot } from '../models.js';
+import { AdminUser, Pharmacist, PublishedItem, ShopProfile, StockItem, StockSnapshot, UploadBlob as UploadBlobModel } from '../models.js';
 import type {
   AdminUserRecord,
+  UploadBlob,
   PharmacistRecord,
   PublishedItemRecord,
   PublicStockQuery,
@@ -16,6 +17,16 @@ import type {
 
 function idOf(value: unknown): string {
   return String(value);
+}
+
+function toUploadBlob(doc: Record<string, unknown>): UploadBlob {
+  const raw = doc.data;
+  return {
+    filename: String(doc.filename ?? ''),
+    mime: String(doc.mime ?? 'application/octet-stream'),
+    data: Buffer.isBuffer(raw) ? raw : Buffer.from(raw instanceof Uint8Array ? raw : []),
+    createdAt: doc.createdAt instanceof Date ? doc.createdAt : new Date(),
+  };
 }
 
 function toProfile(doc: Record<string, unknown>): ShopProfileRecord {
@@ -94,6 +105,24 @@ function toPublished(doc: Record<string, unknown>): PublishedItemRecord {
 }
 
 export class MongoStore implements Store {
+  async saveUploadBlob(filename: string, mime: string, data: Buffer): Promise<void> {
+    await UploadBlobModel.updateOne(
+      { filename },
+      { $set: { mime, data, size: data.length }, $setOnInsert: { createdAt: new Date() } },
+      { upsert: true },
+    );
+  }
+
+  async getUploadBlob(filename: string): Promise<UploadBlob | null> {
+    const doc = await UploadBlobModel.findOne({ filename }).lean();
+    return doc ? toUploadBlob(doc as Record<string, unknown>) : null;
+  }
+
+  async listUploads(): Promise<UploadBlob[]> {
+    const docs = await UploadBlobModel.find().lean();
+    return docs.map((doc) => toUploadBlob(doc as Record<string, unknown>));
+  }
+
   async ensureSeeded(content: ShopContent): Promise<void> {
     const profileCount = await ShopProfile.countDocuments();
     if (profileCount === 0) {

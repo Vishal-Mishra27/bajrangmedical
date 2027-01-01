@@ -1,3 +1,5 @@
+import { existsSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import multer from 'multer';
 import cookieParser from 'cookie-parser';
@@ -16,6 +18,7 @@ import {
   verifyPassword,
 } from './auth.js';
 import type { Env } from './config/env.js';
+import { ensureUploadDir, SAFE_UPLOAD_NAME } from './config/uploads.js';
 import { adminStockRouter, publicStockRouter } from './routes/stock.js';
 import { uploadRouter } from './routes/upload.js';
 import { changePasswordSchema, loginSchema, pharmacistSchema, profileSchema } from './schemas.js';
@@ -52,6 +55,22 @@ export function createApp(env: Env, store: Store) {
     req.store = store;
     next();
   });
+  // Serve physical files from the backend upload folder, restoring from the DB mirror if a deploy wiped the disk.
+  app.get('/uploads/:filename', async (req, res, next) => {
+    const filename = req.params.filename;
+    if (!SAFE_UPLOAD_NAME.test(filename)) { res.status(404).end(); return; }
+    try {
+      const path = resolve(ensureUploadDir(env), filename);
+      if (!existsSync(path)) {
+        const blob = await req.store.getUploadBlob(filename);
+        if (!blob) { res.status(404).end(); return; }
+        writeFileSync(path, blob.data);
+      }
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.sendFile(path);
+    } catch (err) { next(err); }
+  });
+
   app.use('/api', sessionMiddleware(env));
   // Unauthenticated admin requests return 401 before CSRF checks.
   app.use('/api/admin', (req, res, next) => {
