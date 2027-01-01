@@ -46,6 +46,13 @@ describe('shared VITE_API_URL config', () => {
     expect(config.apiUrl('/api/qr')).toBe(`${window.location.origin}/api/qr`);
   });
 
+  it('builds a cache-busted QR URL that carries the live site origin', async () => {
+    const config = await loadConfig('https://backend.example/api');
+    expect(config.qrUrl()).toBe(
+      `https://backend.example/api/qr?site=${encodeURIComponent(window.location.origin)}`,
+    );
+  });
+
   it('stores the admin Bearer token and attaches it to headers', async () => {
     sessionStorage.clear();
     const config = await loadConfig('https://backend.example/api');

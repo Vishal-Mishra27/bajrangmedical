@@ -32,6 +32,13 @@ export function assetUrl(path: string): string {
   return `${API_ORIGIN}${path}`;
 }
 
+/** QR target follows the site origin being viewed, so a stale localhost env cannot produce a localhost QR. */
+export function qrUrl(): string {
+  const site = window.location.origin;
+  const suffix = site && /^https?:\/\//i.test(site) ? `?site=${encodeURIComponent(site)}` : '';
+  return `${apiUrl('/api/qr')}${suffix}`;
+}
+
 const TOKEN_KEY = 'pharmacy_admin_token';
 
 /**

@@ -9,7 +9,7 @@ const envSchema = z.object({
   CSRF_SECRET: z.string().min(16).default('dev-only-csrf-secret-change-me'),
   ADMIN_EMAIL: z.string().email().default('admin@example.com'),
   ADMIN_PASSWORD: z.string().min(8).default('change-me-strong'),
-  PUBLIC_SITE_URL: z.string().url().default('http://localhost:5173'),
+  PUBLIC_SITE_URL: z.string().url().default('https://www.bajrangmedical.com/'),
   // Set true when the client uses an absolute VITE_API_URL pointing to a separate backend origin.
   CROSS_ORIGIN_API: z.enum(['true', 'false']).default('false'),
   UPLOAD_DIR: z.string().default('./uploads'),

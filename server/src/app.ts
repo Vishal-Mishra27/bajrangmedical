@@ -97,16 +97,35 @@ export function createApp(env: Env, store: Store) {
     memoryStore: env.USE_MEMORY_DB === 'true',
   }));
 
-  app.get('/api/qr', async (_req, res, next) => {
+  app.get('/api/qr', async (req, res, next) => {
     try {
-      const svg = await QRCode.toString(env.PUBLIC_SITE_URL, {
+      const configured = env.PUBLIC_SITE_URL;
+      let target = configured;
+      const site = typeof req.query.site === 'string' ? req.query.site.trim() : '';
+      if (site) {
+        let parsed: URL | null = null;
+        try { parsed = new URL(site); } catch { /* ignore invalid target */ }
+        const configuredUrl = new URL(configured);
+        const isLocalhost = /^(localhost|127\.0\.0\.1)$/i.test(configuredUrl.hostname);
+        if (
+          parsed &&
+          (parsed.protocol === 'https:' || isLocalhost) &&
+          !parsed.search &&
+          !parsed.hash &&
+          (isLocalhost || parsed.host === configuredUrl.host)
+        ) {
+          target = parsed.origin;
+        }
+      }
+      const svg = await QRCode.toString(target, {
         type: 'svg',
         errorCorrectionLevel: 'M',
         margin: 1,
         color: { dark: '#10241F', light: '#FFFFFF' },
       });
       res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
-      res.setHeader('Cache-Control', 'public, max-age=3600');
+      // Avoid browsers serving a stale cached QR with a localhost URL.
+      res.setHeader('Cache-Control', 'no-store');
       res.send(svg);
     } catch (err) { next(err); }
   });

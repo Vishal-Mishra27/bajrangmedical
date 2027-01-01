@@ -192,6 +192,20 @@ describe('CORS for all origins (separate backend host)', () => {
   it('lets the separately hosted client embed the QR image', async () => {
     const res = await request(createApp(crossEnv, new MemoryStore())).get('/api/qr').expect(200);
     expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin');
+    expect(res.headers['cache-control']).toBe('no-store');
+  });
+
+  it('encodes the live site origin passed by the client and ignores foreign origins', async () => {
+    const qr = await import('qrcode');
+    const app = createApp(crossEnv, new MemoryStore());
+    const expected = await qr.default.toString('https://shop.example', {
+      type: 'svg', errorCorrectionLevel: 'M', margin: 1, color: { dark: '#10241F', light: '#FFFFFF' },
+    });
+    const live = await request(app).get('/api/qr?site=https://shop.example').expect(200);
+    expect(live.body.toString()).toBe(expected);
+
+    const foreign = await request(app).get('/api/qr?site=https://evil.example').expect(200);
+    expect(foreign.body.toString()).toBe(expected);
   });
 
   it('returns the CSRF token matching the cookie, since the client cannot read it cross-origin', async () => {
