@@ -239,7 +239,7 @@ describe('Profile validation with uploaded images', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ name: 'Test Pharmacy', logo: '/uploads/image-1234.jpg', email: '', mapUrl: '', phone: '   ' })
       .expect(200);
-    expect(saved.body.logo).toBe('/uploads/image-1234.jpg');
+    expect(saved.body.logo).toMatch(/^https?:\/\/[^/]+\/uploads\/image-1234\.jpg$/);
     expect(saved.body.email).toBe('');
   });
 

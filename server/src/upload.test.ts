@@ -128,6 +128,21 @@ describe('Backend upload folder', () => {
     await request(app).get('/uploads/evil.txt').expect(404);
   });
 
+  it('returns absolute paste-able image URLs from profile and pharmacists APIs', async () => {
+    await request(app).put('/api/admin/profile')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: 'Test Pharmacy', logo: `/uploads/${filenameFromUrl((await request(app).post('/api/admin/upload/image')
+        .set('Authorization', `Bearer ${token}`)
+        .attach('file', PNG, { filename: 'logo.png', contentType: 'image/png' })
+        .expect(200)).body.url)}` })
+      .expect(200);
+
+    const profile = await request(app).get('/api/profile').expect(200);
+    expect(profile.body.logo).toMatch(/^https?:\/\/[^/]+\/uploads\/image-[0-9a-f-]+\.png$/);
+    const fetched = await request(app).get(new URL(profile.body.logo).pathname).expect(200);
+    expect(Buffer.from(fetched.body).equals(PNG)).toBe(true);
+  });
+
   it('decodes BSON Binary data returned by MongoDB .lean()', () => {
     expect(decodeUploadData({ buffer: new Uint8Array(PNG) }).equals(PNG)).toBe(true);
     expect(decodeUploadData(new Uint8Array(PNG)).equals(PNG)).toBe(true);

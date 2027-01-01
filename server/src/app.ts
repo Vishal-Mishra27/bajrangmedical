@@ -130,18 +130,33 @@ export function createApp(env: Env, store: Store) {
     } catch (err) { next(err); }
   });
 
+  /** Make stored /uploads/... references absolute, so copying the URL anywhere shows the image. */
+  function publicAssetUrl(req: Request, value: string): string {
+    if (!value.startsWith('/uploads/')) return value;
+    const host = req.get('host');
+    return host ? `${req.protocol}://${host}${value}` : value;
+  }
+
+  function publicProfile(req: Request, profile: Awaited<ReturnType<Store['getProfile']>>) {
+    return { ...profile, logo: publicAssetUrl(req, profile.logo) };
+  }
+
+  function publicPharmacist(req: Request, pharmacist: Awaited<ReturnType<Store['listPharmacists']>>[number]) {
+    return { ...pharmacist, photoUrl: publicAssetUrl(req, pharmacist.photoUrl) };
+  }
+
   app.use('/api', publicStockRouter(store));
 
   // Public profile & pharmacists
-  app.get('/api/profile', async (_req, res, next) => {
+  app.get('/api/profile', async (req, res, next) => {
     try {
-      res.json(await store.getProfile());
+      res.json(publicProfile(req, await store.getProfile()));
     } catch (err) { next(err); }
   });
 
-  app.get('/api/pharmacists', async (_req, res, next) => {
+  app.get('/api/pharmacists', async (req, res, next) => {
     try {
-      res.json(await store.listPharmacists());
+      res.json((await store.listPharmacists()).map((p) => publicPharmacist(req, p)));
     } catch (err) { next(err); }
   });
 
@@ -195,13 +210,13 @@ export function createApp(env: Env, store: Store) {
   app.put('/api/admin/profile', requireAdmin, async (req, res, next) => {
     try {
       const data = profileSchema.parse(req.body);
-      res.json(await store.updateProfile(data));
+      res.json(publicProfile(req, await store.updateProfile(data)));
     } catch (err) { next(err); }
   });
 
-  app.get('/api/admin/pharmacists', requireAdmin, async (_req, res, next) => {
+  app.get('/api/admin/pharmacists', requireAdmin, async (req, res, next) => {
     try {
-      res.json(await store.listPharmacists());
+      res.json((await store.listPharmacists()).map((p) => publicPharmacist(req, p)));
     } catch (err) { next(err); }
   });
 
@@ -209,7 +224,8 @@ export function createApp(env: Env, store: Store) {
     try {
       const data = pharmacistSchema.parse(req.body);
       const existing = await store.listPharmacists();
-      res.status(201).json(await store.createPharmacist({ ...data, order: data.order ?? existing.length }));
+      const created = await store.createPharmacist({ ...data, order: data.order ?? existing.length });
+      res.status(201).json(publicPharmacist(req, created));
     } catch (err) { next(err); }
   });
 
@@ -218,7 +234,7 @@ export function createApp(env: Env, store: Store) {
       const data = pharmacistSchema.partial().parse(req.body);
       const updated = await store.updatePharmacist(req.params.id, data);
       if (!updated) { res.status(404).json({ error: 'Pharmacist not found' }); return; }
-      res.json(updated);
+      res.json(publicPharmacist(req, updated));
     } catch (err) { next(err); }
   });
 
